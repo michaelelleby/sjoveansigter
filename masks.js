@@ -348,9 +348,13 @@ function drik(f, t) {
   return m;
 }
 
-const baeger = (ctx, f, t) => {
+const hentet = src => Object.assign(new Image(), { src });
+const IS = hentet('billeder/slushis.webp'), SLUSHGLAS = hentet('billeder/slushglas.webp');
+
+const lavDrik = slush => (ctx, f, t) => {
   const m = drik(f, t);
-  kinder(ctx, f);
+  // slush er koldt: kinderne bliver mere og mere blå
+  kinder(ctx, f, slush ? `rgba(${255 - 165 * (1 - m.niveau) | 0},${120 + 60 * (1 - m.niveau) | 0},${150 + 105 * (1 - m.niveau) | 0},.5)` : undefined);
   const mund = midt(f.pts[13], f.pts[14]);
   // Hvor meget plads er der på skærmen? Bægeret må ikke gemme sig bag knapperne eller ude over kanten.
   const syn = f.udsyn || { v: -Infinity, h: Infinity, b: Infinity };
@@ -360,7 +364,7 @@ const baeger = (ctx, f, t) => {
   const px = plads[m.side];
   const q = Math.max(0.6, Math.min(1, (px - 30) / 75));
   const bund = Math.min(112, (syn.b - mund[1]) / f.u - 8);
-  const X = Math.min(bund < 100 ? 86 : 68, px - 38 * q), top = bund - 102 * q;
+  const X = Math.min(bund < 100 ? 86 : 68, px - 38 * q), top = bund - (slush ? 119 : 102) * q;
 
   paa(ctx, f, mund, [0, 0, 6], c => {
     c.scale(m.side, 1);
@@ -368,6 +372,12 @@ const baeger = (ctx, f, t) => {
     const roer = new Path2D(`M0 1L${X - 14} ${knaek}Q${X - 3} ${knaek - 5} ${X - 2} ${knaek + 6}L${X} ${bund - 10 * q}`);
     const udenfor = new Path2D(); udenfor.rect(-300, -400, 700, 400 + top + 1); udenfor.rect(-300, -400, 300 + X - 34 * q, 900);
     const sug = () => {
+      if (slush) { // rød- og hvidstribet plastiksugerør med glans
+        const g = (farve, b, dx = 0) => { c.save(); c.translate(dx, 0); c.strokeStyle = farve; c.lineWidth = b; c.stroke(roer); c.restore(); };
+        g('rgba(60,20,30,.55)', 9.2); g('#f6f4f2', 8.2); c.lineCap = 'butt'; c.setLineDash([7, 8]); g('#e0202c', 8.2); c.setLineDash([]);
+        if (m.drikker && m.niveau > 0) { c.setLineDash([11, 7]); c.lineDashOffset = t * 75; g('rgba(200,10,40,.6)', 5); c.setLineDash([]); }
+        c.lineCap = 'round'; g('rgba(0,0,0,.16)', 2.2, 2.6); g('rgba(255,255,255,.75)', 1.5, -1.9); return;
+      }
       c.strokeStyle = STREG; c.lineWidth = 11; c.stroke(roer);
       c.lineWidth = 6.6; c.strokeStyle = '#fff'; c.stroke(roer);
       if (!m.drikker) return;
@@ -378,7 +388,20 @@ const baeger = (ctx, f, t) => {
     const glasset = tegn => { c.save(); c.translate(X, bund); c.scale(q, q); tegn(); c.restore(); };
     const glas = 'M-31 -90L-23 -2Q0 4 23 -2L31 -90Z';
 
-    glasset(() => {
+    if (slush) {
+      const isen = () => glasset(() => {
+        c.save(); c.clip(new Path2D('M-30.5 -91L-22.5 -2Q0 3 22.5 -2L30.5 -91A30.5 30.5 0 0 0 -30.5 -91Z'));
+        if (m.niveau > 0) { // isen synker og klumper lidt, mens man suger
+          const ryst = m.drikker ? Math.sin(t * 22) * 0.5 : 0;
+          c.drawImage(IS, -35 + ryst, 4 - 108 * m.niveau, 70, 150);
+          c.globalAlpha = 0.5; c.fillStyle = '#6a4fd0'; c.fillRect(-35, -3 - 4 * m.niveau, 70, 9); c.globalAlpha = 1;
+        } else { c.fillStyle = 'rgba(70,90,220,.55)'; c.fillRect(-35, -4, 70, 9); }
+        c.restore();
+      });
+      glasset(() => form(c, glas, 'rgba(235,245,255,.28)', false));
+      sug(); c.save(); c.globalAlpha = 0.93; isen(); c.restore();
+      glasset(() => c.drawImage(SLUSHGLAS, -36, -138, 72, 142));
+    } else glasset(() => {
       form(c, glas, 'rgba(255,255,255,.55)', false);
       if (m.niveau <= 0) return;
       // saftens overflade holder sig vandret, selv om hovedet hælder
@@ -395,8 +418,8 @@ const baeger = (ctx, f, t) => {
       }
       c.restore();
     });
-    sug();
-    glasset(() => {
+    if (!slush) sug();
+    if (!slush) glasset(() => {
       c.lineWidth = 3; c.strokeStyle = STREG; c.stroke(new Path2D(glas));
       form(c, 'M-35 -98Q-35 -102 -31 -102H31Q35 -102 35 -98V-88H-35Z', '#5bc6ff');
       c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 4; c.stroke(new Path2D('M21 -74L16 -24'));
@@ -405,10 +428,11 @@ const baeger = (ctx, f, t) => {
     c.save(); c.clip(udenfor); sug(); c.restore();
     // tomt bæger: stjerner, og så fyldes det igen
     if (m.niveau === 0 || m.fylder) for (let i = 0; i < 6; i++) {
-      const a = i * 1.047 + t * 1.6; stjerne(c, X + Math.cos(a) * 46 * q, bund - 50 * q + Math.sin(a) * 58 * q, 8 * q, '#ffe14a');
+      const a = i * 1.047 + t * 1.6; stjerne(c, X + Math.cos(a) * 46 * q, bund - 50 * q + Math.sin(a) * 58 * q, 8 * q, slush ? '#d9f1ff' : '#ffe14a');
     }
   });
 };
+const baeger = lavDrik(false), slush = lavDrik(true);
 
 // ---------- Trylle-spejle (billedet trækkes skævt) ----------
 // bul: {p: midte, rx, ry (ansigts-enheder), k: styrke}. Plus = større, minus = mindre.
@@ -420,6 +444,10 @@ export const MASKER = [
   { id: 'chips', navn: 'Kartoffelchips', scene: SCENER.chips },
   { id: 'hus', navn: 'Hus med regnbue', scene: SCENER.hus },
   { id: 'tegning', navn: 'Tegning med ansigt', scene: SCENER.tegning },
+  { id: 'slush', navn: 'Slush ice', ikon: true, tegn: slush },
+  { id: 'burger', navn: 'Burger', scene: SCENER.burger },
+  { id: 'dino', navn: 'Dinosaur', scene: SCENER.dino },
+  { id: 'katte', navn: 'Plyskatte', scene: SCENER.katte },
   { id: 'pommes', navn: 'Pomfrit i ketchup', scene: SCENER.pommes },
   { id: 'regnbue', navn: 'Regnbue ud af munden', farve: '#dfe9ff', snyd: { oje: 1.6 }, tegn: storRegnbue,
     bul: f => [...[-1, 1].map(s => ({ p: oje(f, s), rx: 27, ry: 27, k: 0.52 })), { p: midt(f.pts[13], f.pts[14]), rx: 52, ry: 46, k: 0.30 }] },

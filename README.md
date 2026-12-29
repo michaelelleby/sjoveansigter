@@ -7,6 +7,7 @@ Live masker til kameraet på iPad, lavet til børn omkring 4 år. Gratis, open s
 - Otte fotorealistiske: kartoffel i jorden, kartoffelchips, nugget ved en drive-in, pomfrit i ketchup, regnbue ud af munden, dansende kylling, kanindragt og rensdyr i sneen
 - Et farvekridt-hus med regnbue, hvor vinduerne er øjnene og døren er munden
 - En børnetegning, hvor den sorte plet er et hul til ansigtet
+- Burger der gaber, dinosaur i junglen, tre plyskatte i et legeværelse og en slush ice, der drikkes med sugerør
 - 14 tegnede: bæger med sugerør, kat, enhjørning, drage, hund, løve, klovn, monster, pirat, kaninører og fire tryllespejle (kæmpe øjne, kæmpe mund, ballonhoved, bittelille ansigt)
 - Åbn munden, og der kommer regnbue, ild eller tunge ud
 - Bægeret tømmes langsomt, mens man drikker (åben eller spidset mund), og fyldes selv igen. Farten står i `DRIKKETID` i `masks.js`

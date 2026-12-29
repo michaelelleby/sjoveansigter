@@ -185,7 +185,7 @@ function vaelg(m, rul = true) {
 for (const m of MASKER) {
   const b = document.createElement('button');
   b.dataset.id = m.id;
-  if (m.scene) {
+  if (m.scene || m.ikon) {
     b.setAttribute('aria-label', m.navn); b.className = 'foto';
     b.append(Object.assign(new Image(), { src: `billeder/ikon_${m.id}.webp`, alt: '', draggable: false }));
     b.onclick = () => vaelg(m); $('masker').append(b);

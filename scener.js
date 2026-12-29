@@ -95,6 +95,11 @@ function heltAnsigt(ctx, kilde, f, rx, ry, pad, blur) {
 // ---------- Tegning ----------
 
 function baggrund(ctx, b, W, H) { const s = Math.max(W, H); ctx.drawImage(b, (W - s) / 2, (H - s) / 2, s, s); }
+/** Som baggrund, men gulvet (gulv = andel af billedets højde) lægges lige bag figurernes fødder. */
+function baggrundMedGulv(ctx, b, s, gulv) {
+  const g = Math.max(s.W, s.H);
+  ctx.drawImage(b, (s.W - g) / 2, klem(s.b * 0.90 - gulv * g, s.H - g, 0), g, g);
+}
 function skygge(ctx, x, y, rx, ry, styrke) {
   ctx.save(); ctx.translate(x, y); ctx.scale(rx, ry);
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(10,12,25,${styrke})`); g.addColorStop(0.55, `rgba(10,12,25,${styrke * 0.55})`); g.addColorStop(1, 'rgba(10,12,25,0)');
@@ -288,9 +293,46 @@ const SLOTS = {
   kylling: { filer: filer('kylling', 1), slot: [{x:0.5223,y:-0.0375,rx:0.1467,ry:0.2354,r:0.0966}] },
   kanin: { filer: filer('kanin', 12), slot: [{x:0.5014,y:0.2928,rx:0.1315,ry:0.1424,r:0.0},{x:0.523,y:0.2838,rx:0.1315,ry:0.1424,r:-0.0351},{x:0.5391,y:0.2755,rx:0.1313,ry:0.1423,r:-0.0608},{x:0.5455,y:0.2691,rx:0.1311,ry:0.1419,r:-0.0702},{x:0.5402,y:0.2659,rx:0.1309,ry:0.1413,r:-0.0606},{x:0.524,y:0.2671,rx:0.1308,ry:0.1407,r:-0.0348},{x:0.5014,y:0.2734,rx:0.1306,ry:0.1405,r:0.0},{x:0.4787,y:0.2671,rx:0.1308,ry:0.1407,r:0.0348},{x:0.4626,y:0.2659,rx:0.1309,ry:0.1413,r:0.0606},{x:0.4572,y:0.2691,rx:0.1311,ry:0.1419,r:0.0702},{x:0.4636,y:0.2755,rx:0.1312,ry:0.1423,r:0.0608},{x:0.4797,y:0.2838,rx:0.1313,ry:0.1424,r:0.0351}] },
   lob: { filer: filer('lob', 1), slot: [{x:0.5151,y:0.3298,rx:0.2095,ry:0.1146,r:0.0103}] },
+  dino: { filer: filer('dino', 1), slot: [{x:0.3617,y:0.3448,rx:0.1639,ry:0.1347,r:-0.03}] },
+  katroed: { filer: filer('katroed', 1), slot: [{x:0.4275,y:0.2779,rx:0.1854,ry:0.1428,r:-0.0301}] },
+  katsmoking: { filer: filer('katsmoking', 1), slot: [{x:0.4275,y:0.2779,rx:0.1854,ry:0.1428,r:-0.0301}] },
+  kattrefarvet: { filer: filer('kattrefarvet', 1), slot: [{x:0.4275,y:0.2779,rx:0.1854,ry:0.1428,r:-0.0301}] },
   loft: { filer: filer('loft', 1), slot: [{x:0.5007,y:0.3494,rx:0.136,ry:0.1275,r:0.0}] },
 };
 /*SLUT*/
+
+// Burger: øjnene sidder på bollen, munden på bøffen, og den gaber, når barnet gør
+const burger = (ctx, s) => {
+  baggrund(ctx, billeder['billeder/fritterbg.webp'], s.W, s.H);
+  const liste = s.f.length ? [...s.f].sort((a, b) => a.u - b.u) : [null];
+  for (const f of liste) {
+    const max = Math.min(s.W * 0.96, s.b * 1.3) / Math.sqrt(liste.length), w = f ? klem(f.u * s.k * 260, max * 0.62, max) : max * 0.8, g = w / 1390, h = 864 * g, gab = f ? f.aaben : 0;
+    const m = f ? s.paa([(f.pts[10][0] + f.pts[152][0]) / 2, (f.pts[10][1] + f.pts[152][1]) / 2]) : [s.W / 2, s.b / 2];
+    const x = klem(m[0], w * 0.46, Math.max(w * 0.46, s.W - w * 0.46)), y = klem(m[1], h * 0.62, Math.max(h * 0.62, s.b - h * 0.48));
+    skygge(ctx, x, y + h * 0.42, w * 0.50, h * 0.16, 0.8);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(f ? f.rul : Math.sin(s.t * 1.5) * 0.04); ctx.scale(g, g); ctx.translate(-690, -432);
+    ctx.drawImage(billeder['billeder/burgerbund.webp'], 0, gab * 14);
+    if (f) enDel(ctx, s.kilde, f, LAEBER, 705, 622 + gab * 14, 8.6, 38, 34, -0.35, 1.0);
+    ctx.save(); ctx.translate(690, 400 - gab * 62); ctx.rotate(-gab * 0.045); ctx.translate(-690, -400);
+    ctx.drawImage(billeder['billeder/burgertop.webp'], 0, 0);
+    if (f) { enDel(ctx, s.kilde, f, V_OJE, 500, 232, 9.6, 19, 15, 0.9, 1.1); enDel(ctx, s.kilde, f, H_OJE, 880, 232, 9.6, 19, 15, 0.9, 1.1); }
+    ctx.restore(); ctx.restore();
+  }
+};
+// Dinosaur: brøler og ryster, når munden er åben
+const dino = (ctx, s) => {
+  const broel = Math.max(0, ...s.f.map(f => f.aaben)), r = broel * s.b * 0.006;
+  ctx.save(); ctx.translate(Math.sin(s.t * 61) * r, Math.sin(s.t * 47) * r);
+  baggrundMedGulv(ctx, billeder['billeder/jungle.webp'], s, 0.80); raekke(ctx, s, 'dino', 0.93, 1.15, { bund: 1.0, fart: 0.6 }); ctx.restore();
+};
+// Tre plyskatte. Er der færre børn end katte, er det samme barn flere katte
+const katte = (ctx, s) => {
+  baggrundMedGulv(ctx, billeder['billeder/stue.webp'], s, 0.76);
+  const l = [...s.f].sort((a, b) => a.pts[168][0] - b.pts[168][0]); if (!l.length) return;
+  const h = Math.min(s.b * 0.86, s.W * 0.80), side = Math.min(s.W * 0.33, h * 0.66);
+  [['katsmoking', -1, 0.86, 0.93, 0], ['kattrefarvet', 1, 0.86, 0.93, l.length - 1], ['katroed', 0, 1, 1.0, l.length > 2 ? 1 : 0]].forEach(([navn, x, k, bund, i], n) =>
+    figur(ctx, s, navn, l[i], s.W / 2 + x * side + h * 0.03, s.b * bund, h * k, { fase: n * 0.35, fart: 0.8 }));
+};
 
 const S = (navn, tegn, ...f) => ({ navn, tegn, filer: f.flat() });
 export const SCENER = {
@@ -299,6 +341,9 @@ export const SCENER = {
   chips: S('chips', chips, 'billeder/chip0.webp', 'billeder/chipsbg.webp', SMAA),
   hus: S('hus', hus, ['himmel', 'sol', 'sky', 'regnbue', 'graes', 'roeg', 'hus'].map(n => `billeder/tegn${n}.webp`)),
   tegning: S('tegning', tegning, 'billeder/tegning.webp'),
+  burger: S('burger', burger, ['burgertop', 'burgerbund', 'fritterbg'].map(n => `billeder/${n}.webp`)),
+  dino: S('dino', dino, 'billeder/jungle.webp', SLOTS.dino.filer),
+  katte: S('katte', katte, 'billeder/stue.webp', SLOTS.katroed.filer, SLOTS.katsmoking.filer, SLOTS.kattrefarvet.filer),
   pommes: S('pommes', pommes, 'billeder/fritte.webp', 'billeder/ketchup.webp'),
   kylling: S('kylling', kylling, 'billeder/spand.webp', SLOTS.kylling.filer),
   kanin: S('kanin', kaninScene, SLOTS.kanin.filer),
