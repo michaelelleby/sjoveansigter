@@ -1,0 +1,72 @@
+:root { --blaek: #2b1d3a; --gul: #ffcf3f; --knap: clamp(84px, 13vmin, 124px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  position: fixed; inset: 0; background: var(--gul); color: var(--blaek);
+  font: 18px/1.5 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+}
+button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 5px solid var(--blaek); outline-offset: 4px; }
+#video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* kun én skærm ad gangen */
+#scene, #forsideskaerm, #henter, #fejl { position: absolute; inset: 0; display: none; }
+[data-skaerm=leg] #scene { display: block; }
+[data-skaerm=start] #forsideskaerm, [data-skaerm=henter] #henter, [data-skaerm=fejl] #fejl { display: grid; place-items: center; }
+
+/* legen */
+#scene { background: #000; }
+#scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#masker {
+  position: absolute; inset: auto 0 0; display: flex; gap: 14px; overflow-x: auto; overscroll-behavior: contain;
+  padding: 16px max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  touch-action: pan-x; scrollbar-width: none;
+}
+#masker::-webkit-scrollbar { display: none; }
+#masker button {
+  flex: none; width: var(--knap); height: var(--knap); border-radius: 32%; background: var(--farve);
+  border: 5px solid #fff; overflow: hidden; transition: transform .18s; margin-top: 14px;
+}
+#masker canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+#masker [aria-pressed=true] { transform: translateY(-10px) scale(1.1); border-color: var(--blaek); outline: 5px solid #fff; }
+#masker button:active, #vend:active { transform: scale(.92); }
+#vend {
+  position: absolute; top: max(20px, env(safe-area-inset-top)); right: max(20px, env(safe-area-inset-right));
+  width: 84px; height: 84px; border-radius: 50%; background: #fff; display: grid; place-items: center;
+}
+#vend svg { width: 50px; }
+#leder {
+  position: absolute; left: 50%; top: 43%; width: 38vmin; height: 50vmin; translate: -50% -50%; pointer-events: none;
+  border: 8px dashed #fff; border-radius: 50%; opacity: 0; transition: opacity .3s .5s;
+}
+#leder.vis { opacity: .8; }
+
+/* forside */
+#start { position: relative; width: min(88vw, 80vh); aspect-ratio: .9; }
+#forside { width: 100%; height: 100%; display: block; }
+.spil {
+  position: absolute; right: 3%; bottom: 3%; width: 25%; aspect-ratio: 1; border-radius: 50%; background: #1fa85a; color: #fff;
+  display: grid; place-items: center; border: 7px solid #fff; animation: hop 1.2s ease-in-out infinite;
+}
+.spil svg { width: 62%; }
+@keyframes hop { 50% { transform: scale(1.12); } }
+#voksen {
+  position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left));
+  min-height: 48px; padding: 0 18px; border-radius: 24px; font-size: 16px;
+  background: linear-gradient(#fff, #fff) no-repeat left / 0 100%;
+}
+#voksen.holdes { background-size: 100% 100%; transition: background-size 2s linear; }
+
+#henter { grid-auto-flow: column; gap: 22px; align-content: center; justify-content: center; }
+[data-skaerm=henter] #henter i { width: 44px; height: 44px; border-radius: 50%; background: var(--blaek); animation: hop2 .8s ease-in-out infinite alternate; }
+#henter i:nth-child(2) { animation-delay: .2s; } #henter i:nth-child(3) { animation-delay: .4s; }
+@keyframes hop2 { to { transform: translateY(-36px); } }
+
+h1 { font-size: 32px; line-height: 1.1; margin: 0 0 12px; } h2 { font-size: 20px; margin: 20px 0 2px; } p { margin: 0; }
+#fejl > div { max-width: 30rem; padding: 32px; }
+.knap { min-height: 60px; padding: 0 32px; border-radius: 30px; background: var(--blaek); color: #fff; font-size: 20px; margin-top: 24px; }
+dialog { width: min(36rem, 92vw); max-height: 88vh; overflow: auto; border: 0; border-radius: 28px; padding: 32px; color: var(--blaek); background: #fff; }
+dialog::backdrop { background: rgb(43 29 58 / .6); }
+.lille { font-size: 15px; margin-top: 20px; }
+@media (prefers-reduced-motion: reduce) { .spil, #henter i { animation: none !important; } }

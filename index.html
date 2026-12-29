@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Sjove ansigter</title>
+<!-- Browseren må kun tale med appens egne filer. Intet kan sendes ud. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sjove ansigter">
+<meta name="theme-color" content="#ffcf3f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-skaerm="start">
+
+<video id="video" playsinline muted></video>
+
+<main id="scene">
+  <canvas id="spejl"></canvas>
+  <canvas id="lag"></canvas>
+  <div id="leder" aria-hidden="true"></div>
+  <button id="vend" aria-label="Vend kameraet">
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22a16 16 0 0 1 28-9l4 4M40 7v10H30M40 26a16 16 0 0 1-28 9l-4-4M8 41V31h10"/><circle cx="24" cy="24" r="4" fill="currentColor"/></svg>
+  </button>
+  <nav id="masker" aria-label="Masker"></nav>
+</main>
+
+<section id="forsideskaerm">
+  <button id="start" aria-label="Start">
+    <canvas id="forside" width="900" height="1000"></canvas>
+    <span class="spil"><svg viewBox="0 0 48 48"><path d="M16 10v28l24-14z" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg></span>
+  </button>
+  <button id="voksen" aria-label="For voksne. Hold nede i to sekunder.">For voksne: hold nede</button>
+</section>
+
+<section id="henter" aria-label="Starter kameraet"><i></i><i></i><i></i></section>
+
+<section id="fejl">
+  <div>
+    <h1>Kameraet er slukket</h1>
+    <p id="fejltekst"></p>
+    <button id="igen" class="knap">Prøv igen</button>
+  </div>
+</section>
+
+<dialog id="info">
+  <h1>Til de voksne</h1>
+  <p>Kameraets billeder behandles kun her på iPad’en. De gemmes ikke og sendes ikke nogen steder hen. Der er ingen reklamer, konti eller statistik.</p>
+  <h2>Læg appen på hjemmeskærmen</h2>
+  <p>Tryk på Del-knappen i Safari og vælg “Føj til hjemmeskærm”. Bagefter virker den også uden internet.</p>
+  <h2>Hold barnet i appen</h2>
+  <p>Slå Guidet adgang (Guided Access) til under Indstillinger, Tilgængelighed. Tryk så tre gange på top- eller hjemmeknappen, mens appen er åben.</p>
+  <h2>Sådan leger man</h2>
+  <p>Tryk på en figur eller midt på skærmen for at skifte. Åbn munden med enhjørning, drage og hund.</p>
+  <p class="lille">Gratis og open source (MIT). Ansigtsgenkendelse: MediaPipe Face Mesh (Apache 2.0).</p>
+  <button id="luk" class="knap">Luk</button>
+</dialog>
+
+<script src="vendor/face_mesh/face_mesh.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
