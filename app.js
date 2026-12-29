@@ -21,7 +21,7 @@ async function startFinder() {
 }
 
 /** Dæmper rysten når hovedet er stille, men følger med når det bevæger sig. */
-let forrige = [];
+let forrige = [], glemt = null; // glemt: husker bægeret, hvis et ansigt er væk et øjeblik
 function udglat(alle) {
   const w = optag.width, h = optag.height;
   const nye = alle.map(l => l.map(p => [p.x * w, p.y * h, p.z * w]));
@@ -32,12 +32,20 @@ function udglat(alle) {
       const d = Math.hypot(g[4][0] - pts[4][0], g[4][1] - pts[4][1]);
       if (d < bedst) { bedst = d; gl = g; }
     }
-    if (!gl) return pts;
+    if (!gl) {
+      pts.minde = glemt && performance.now() - glemt.tid < 3000 ? glemt.minde : {};
+      glemt = null;
+      return pts;
+    }
     const a = Math.min(1, 0.4 + (bedst / S) * 12);
-    return pts.map((p, i) => i === 13 || i === 14 ? p : p.map((v, k) => gl[i][k] + (v - gl[i][k]) * a));
+    const ud = pts.map((p, i) => i === 13 || i === 14 ? p : p.map((v, k) => gl[i][k] + (v - gl[i][k]) * a));
+    ud.minde = gl.minde;
+    return ud;
   });
+  const tabt = forrige.find(g => !resultat.some(r => r.minde === g.minde));
+  if (tabt) glemt = { minde: tabt.minde, tid: performance.now() };
   forrige = resultat;
-  return resultat.map(lavAnsigt);
+  return resultat.map(pts => Object.assign(lavAnsigt(pts), { minde: pts.minde }));
 }
 
 // ---------- Kamera ----------
@@ -121,6 +129,10 @@ function tegnAlt(t) {
   spejl(optag, buler);
   if (lag.width !== optag.width || lag.height !== optag.height) { lag.width = optag.width; lag.height = optag.height; }
   ctx.clearRect(0, 0, lag.width, lag.height);
+  // den del af billedet, der ses over knapperne (billedet er beskåret, så det fylder skærmen)
+  const k = Math.max(innerWidth / lag.width, innerHeight / lag.height), halv = innerWidth / k / 2;
+  const udsyn = { v: lag.width / 2 - halv, h: lag.width / 2 + halv, b: lag.height / 2 + (innerHeight / 2 - $('masker').offsetHeight) / k };
+  for (const f of ansigter) f.udsyn = udsyn;
   if (maske.tegn) {
     // de fjerneste ansigter først, så de nærmeste ligger øverst
     for (const f of [...ansigter].sort((a, b) => a.u - b.u)) maske.tegn(ctx, f, t);
@@ -134,6 +146,7 @@ function tegnDemo(t) {
   optagCtx.fillStyle = '#9ed8c6'; optagCtx.fillRect(0, 0, w, h);
   const u = Math.min(w, h) / 290;
   const f = tegnetAnsigt(w / 2, h * 0.46, u, { drej: Math.sin(t) * 0.12, aaben: Math.max(0, Math.sin(t * 1.3)) });
+  f.minde = demoMinde;
   tegnBarn(optagCtx, f);
   ansigter = [f];
   tegnAlt(t);
@@ -143,8 +156,12 @@ function tegnDemo(t) {
 
 function vis(skaerm) { document.body.dataset.skaerm = skaerm; }
 
+const demoMinde = {};
 function vaelg(m, rul = true) {
   maske = m;
+  // nyt valg giver et fyldt bæger
+  glemt = null;
+  for (const { minde } of [...forrige, { minde: demoMinde }]) for (const k in minde) delete minde[k];
   for (const b of $('masker').children) {
     const valgt = b.dataset.id === m.id;
     b.setAttribute('aria-pressed', valgt);
@@ -159,8 +176,9 @@ for (const m of MASKER) {
   const c = document.createElement('canvas');
   c.width = c.height = 240;
   const k = c.getContext('2d');
-  const f = tegnetAnsigt(120, m.id === 'kanin' || m.id === 'monster' || m.id === 'klovn' ? 142 : 126, 1,
+  const f = tegnetAnsigt(m.id === 'baeger' ? 84 : 120, m.id === 'kanin' || m.id === 'monster' || m.id === 'klovn' || m.id === 'pommes' || m.id === 'kartoffel' ? 142 : 126, 1,
     { aaben: ['enhjorning', 'drage', 'hund'].includes(m.id) ? 0.75 : 0 });
+  if (m.id === 'baeger') f.minde = { niveau: 0.65 };
   tegnBarn(k, f, m.snyd);
   m.tegn?.(k, f, 0.4);
   b.append(c);
@@ -191,11 +209,14 @@ $('igen').onclick = startKamera;
 // Startskærm: tegnet barn, der prøver maskerne
 {
   const c = $('forside'), k = c.getContext('2d');
+  let sidst = null, forsideMinde = {};
   const tegn = () => {
     if (document.body.dataset.skaerm !== 'start') return;
     const t = performance.now() / 1000, m = MASKER[Math.floor(t / 2.2) % MASKER.length];
+    if (m !== sidst) { sidst = m; forsideMinde = {}; }
     k.clearRect(0, 0, 900, 1000);
     const f = tegnetAnsigt(450, 420, 3.5, { drej: Math.sin(t * 1.6) * 0.09, aaben: m.tegn ? 0.6 * Math.max(0, Math.sin(t * 2.8)) : 0 });
+    f.minde = forsideMinde;
     tegnBarn(k, f, m.snyd);
     m.tegn?.(k, f, t);
     requestAnimationFrame(tegn);

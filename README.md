@@ -2,10 +2,11 @@
 
 Live masker til kameraet på iPad, lavet til børn omkring 4 år. Gratis, open source, uden reklamer og uden sporing.
 
-![Fire af maskerne på et tegnet barn](eksempel.png)
+![Seks af maskerne på et tegnet barn](eksempel.png)
 
-- 13 masker: kat, enhjørning, drage, hund, løve, klovn, monster, pirat, kanin og fire tryllespejle (kæmpe øjne, kæmpe mund, ballonhoved, bittelille ansigt)
+- 17 masker: nugget, pommes frites, kartoffel, bæger med sugerør, kat, enhjørning, drage, hund, løve, klovn, monster, pirat, kanin og fire tryllespejle (kæmpe øjne, kæmpe mund, ballonhoved, bittelille ansigt)
 - Åbn munden, og der kommer regnbue, ild eller tunge ud
+- Bægeret tømmes langsomt, mens man drikker (åben eller spidset mund), og fyldes selv igen. Farten står i `DRIKKETID` i `masks.js`
 - Op til tre ansigter på én gang, både med forreste og bageste kamera
 - Ingen tekst at læse for barnet. Tryk på en figur eller midt på skærmen
 - Virker uden internet, når den er lagt på hjemmeskærmen

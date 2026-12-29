@@ -1,6 +1,6 @@
 // Gemmer appen på iPad'en, så den virker uden internet.
 // Ret nummeret, når du ændrer noget, så iPad'en henter den nye udgave.
-const LAGER = 'sjove-ansigter-v1';
+const LAGER = 'sjove-ansigter-v2';
 const V = 'vendor/face_mesh/';
 const FILER = ['./', 'index.html', 'style.css', 'app.js', 'masks.js', 'spejl.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
