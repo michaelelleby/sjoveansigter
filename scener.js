@@ -39,6 +39,7 @@ const kladde = [];
 let kladdeNr = 0, maskeLaerred = null;
 /** Klipper et stykke ud af kamerabilledet, rettet op og med blød kant. S = pixels pr. ansigtsenhed. */
 function udklip(kilde, f, midte, halvB, halvH, S, liste, pad, blur) {
+  const pts = f.raa || f.pts; // de udæmpede punkter passer præcist til netop dette billede
   const w = Math.ceil(halvB * 2 * S), h = Math.ceil(halvH * 2 * S);
   const c = kladde[kladdeNr] ||= lerred(8, 8); kladdeNr++;
   if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
@@ -52,18 +53,24 @@ function udklip(kilde, f, midte, halvB, halvH, S, liste, pad, blur) {
   // Masken er skyggen af en form, der ligger uden for lærredet. Det giver blød kant, også i Safari.
   m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, maskeLaerred.width, maskeLaerred.height);
   m.shadowColor = '#000'; m.shadowBlur = blur * S; m.shadowOffsetX = 4000; m.fillStyle = '#000';
-  m.beginPath();
-  for (const i of liste) {
-    const dx = f.pts[i][0] - midte[0], dy = f.pts[i][1] - midte[1];
-    let x = (co * dx - si * dy), y = (si * dx + co * dy);
-    const l = Math.hypot(x, y) || 1; x += x / l * pad * S; y += y / l * pad * S;
-    m.lineTo(x + w / 2 - 4000, y + h / 2);
-  }
+  const kant = liste.map(i => {
+    const dx = pts[i][0] - midte[0], dy = pts[i][1] - midte[1];
+    return [co * dx - si * dy, si * dx + co * dy];
+  });
+  // flyt kanten ud eller ind vinkelret på konturen, og rund hjørnerne
+  const n = kant.length, areal = kant.reduce((a, p, i) => a + p[0] * kant[(i + 1) % n][1] - p[1] * kant[(i + 1) % n][0], 0), ret = areal > 0 ? 1 : -1;
+  const ud = kant.map((p, i) => {
+    const a = kant[(i + n - 1) % n], b = kant[(i + 1) % n], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
+    return [p[0] + ty / l * pad * S * ret + w / 2 - 4000, p[1] - tx / l * pad * S * ret + h / 2];
+  });
+  const mid = i => [(ud[i % n][0] + ud[(i + 1) % n][0]) / 2, (ud[i % n][1] + ud[(i + 1) % n][1]) / 2];
+  m.beginPath(); m.moveTo(...mid(0));
+  for (let i = 1; i <= n; i++) m.quadraticCurveTo(...ud[i % n], ...mid(i));
   m.closePath(); m.fill(); m.fill();
   k.setTransform(1, 0, 0, 1, 0, 0); k.globalCompositeOperation = 'destination-in'; k.drawImage(maskeLaerred, 0, 0);
   return { c, w, h };
 }
-const snit = (f, liste) => { const p = [0, 0]; for (const i of liste) { p[0] += f.pts[i][0]; p[1] += f.pts[i][1]; } return [p[0] / liste.length, p[1] / liste.length]; };
+const snit = (f, liste) => { const p = [0, 0], q = f.raa || f.pts; for (const i of liste) { p[0] += q[i][0]; p[1] += q[i][1]; } return [p[0] / liste.length, p[1] / liste.length]; };
 
 /** Et punkt i ansigts-enheder, målt fra næseroden og rettet op. */
 function lokal(f, p) {
@@ -72,14 +79,14 @@ function lokal(f, p) {
 }
 /** Øjne og mund, forstørret. g = skærm-pixels pr. ansigtsenhed. Papiret er allerede flyttet til næseroden. */
 function oejneOgMund(ctx, kilde, f, g, { oje = 1.55, mund = 1.45, samlet = 1, loeft = 0 } = {}) {
-  for (const [liste, stor, hb, hh, pad, blur] of [[V_OJE, oje, 19, 15, 2.6, 1.9], [H_OJE, oje, 19, 15, 2.6, 1.9], [LAEBER, mund, 38, 34, 1.2, 1.6]]) {
+  for (const [liste, stor, hb, hh, pad, blur] of [[V_OJE, oje, 19, 15, 0.9, 1.1], [H_OJE, oje, 19, 15, 0.9, 1.1], [LAEBER, mund, 38, 34, -0.35, 1.0]]) {
     const p = snit(f, liste), [x, y] = lokal(f, p), u = udklip(kilde, f, p, hb, hh, 6, liste, pad, blur), w = hb * 2 * g * stor, h = hh * 2 * g * stor;
     ctx.drawImage(u.c, 0, 0, u.w, u.h, x * samlet * g - w / 2, (y * (liste === LAEBER ? 1 : samlet) + loeft) * g - h / 2, w, h);
   }
 }
 /** Hele ansigtet, så det fylder en oval med radius rx, ry. */
 function heltAnsigt(ctx, kilde, f, rx, ry, pad, blur) {
-  const p = [(f.pts[10][0] + f.pts[152][0]) / 2, (f.pts[10][1] + f.pts[152][1]) / 2], u = udklip(kilde, f, p, 62, 82, 4, OVAL, pad, blur);
+  const q = f.raa || f.pts, p = [(q[10][0] + q[152][0]) / 2, (q[10][1] + q[152][1]) / 2], u = udklip(kilde, f, p, 62, 82, 4, OVAL, pad, blur);
   const hoejde = Math.hypot(f.pts[10][0] - f.pts[152][0], f.pts[10][1] - f.pts[152][1]) / f.u / 2;
   const k = Math.max(rx / 47, ry / Math.max(52, hoejde - 3));
   ctx.drawImage(u.c, 0, 0, u.w, u.h, -62 * k, -82 * k, 124 * k, 164 * k);

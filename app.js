@@ -15,7 +15,7 @@ let ansigter = [], spejl = null, finderKlar = false, finder = null;
 
 async function startFinder() {
   finder = new FaceMesh({ locateFile: fil => `vendor/face_mesh/${fil}` });
-  finder.setOptions({ maxNumFaces: MAX_ANSIGTER, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+  finder.setOptions({ maxNumFaces: MAX_ANSIGTER, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
   finder.onResults(r => { ansigter = udglat(r.multiFaceLandmarks || []); });
   await finder.initialize();
   finderKlar = true;
@@ -34,19 +34,20 @@ function udglat(alle) {
       if (d < bedst) { bedst = d; gl = g; }
     }
     if (!gl) {
+      pts.raa = pts;
       pts.minde = glemt && performance.now() - glemt.tid < 3000 ? glemt.minde : {};
       glemt = null;
       return pts;
     }
     const a = Math.min(1, 0.4 + (bedst / S) * 12);
     const ud = pts.map((p, i) => i === 13 || i === 14 ? p : p.map((v, k) => gl[i][k] + (v - gl[i][k]) * a));
-    ud.minde = gl.minde;
+    ud.minde = gl.minde; ud.raa = pts;
     return ud;
   });
   const tabt = forrige.find(g => !resultat.some(r => r.minde === g.minde));
   if (tabt) glemt = { minde: tabt.minde, tid: performance.now() };
   forrige = resultat;
-  return resultat.map(pts => Object.assign(lavAnsigt(pts), { minde: pts.minde }));
+  return resultat.map(pts => Object.assign(lavAnsigt(pts), { minde: pts.minde, raa: pts.raa }));
 }
 
 // ---------- Kamera ----------
