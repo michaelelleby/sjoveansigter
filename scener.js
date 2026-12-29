@@ -196,6 +196,62 @@ function chipsregn(ctx, s, foran) {
 const storChip = ting('billeder/chip0.webp', 218, 'billeder/chipsbg.webp', { oje: 1.6, mund: 1.5, y: -30, skygge: true, bagved: (ctx, s) => chipsregn(ctx, s, false) });
 const chips = (ctx, s) => { storChip(ctx, s); chipsregn(ctx, s, true); };
 
+// Farvekridttegning: vinduerne er øjnene, og døren er munden
+const T = n => billeder[`billeder/tegn${n}.webp`];
+function enDel(ctx, kilde, f, liste, x, y, stoerrelse, hb, hh, pad, blur) {
+  const u = udklip(kilde, f, snit(f, liste), hb, hh, 6, liste, pad, blur);
+  ctx.drawImage(u.c, 0, 0, u.w, u.h, x - hb * stoerrelse, y - hh * stoerrelse, hb * 2 * stoerrelse, hh * 2 * stoerrelse);
+}
+const hus = (ctx, s) => {
+  const { W, H, b, t } = s, jord = b * 0.74, aaben = Math.max(0, ...s.f.map(f => f.aaben)), m = Math.min(W, H);
+  baggrund(ctx, T('himmel'), W, H);
+  const sol = m * 0.24; ctx.save(); ctx.translate(W * 0.11, m * 0.14); ctx.rotate(t * 0.15); ctx.drawImage(T('sol'), -sol / 2, -sol / 2, sol, sol); ctx.restore();
+  for (const [y, w, v, x] of [[0.10, 0.34, 0.012, 0.55], [0.27, 0.24, 0.018, 0.05]]) { const sw = w * m; ctx.drawImage(T('sky'), ((x + t * v) % 1.3) * (W + sw) - sw, y * m, sw, sw * 300 / 560); }
+  // regnbuen hopper lidt, når munden åbnes
+  const rx = Math.min(W * 0.49, b * 0.78), ry = Math.min(b * 0.71, rx * 1.4) * (1 + aaben * 0.025 * Math.sin(t * 9));
+  ctx.drawImage(T('regnbue'), W / 2 - rx, jord + b * 0.03 - ry, rx * 2, ry);
+  ctx.drawImage(T('graes'), -W * 0.02, jord - b * 0.03, W * 1.04, H - jord + b * 0.05);
+  const liste = s.f.length ? [...s.f].sort((p, q) => p.pts[168][0] - q.pts[168][0]) : [null], n = liste.length;
+  liste.forEach((f, i) => {
+    const bund = b * 0.985, h = Math.min(bund - jord + ry * 0.60, W * 0.94 / n * 1040 / 900), g = h / 1040, w = 900 * g, x = W * (i + 0.5) / n + (n > 1 ? 0 : (f ? klem((s.paa(f.pts[168])[0] / W - 0.5) * 0.12, -0.06, 0.06) * rx : 0));
+    ctx.save(); ctx.translate(x, bund); ctx.rotate((f ? klem(f.rul, -0.5, 0.5) * 0.35 : 0) + Math.sin(t * 2.2 + i) * 0.012); ctx.scale(g, g * (1 + (f ? f.aaben : 0) * 0.02 * Math.sin(t * 9))); ctx.translate(-450, -1040);
+    for (let k = 0; k < 6; k++) { // røg fra skorstenen
+      const q = (t * 0.28 + k / 6) % 1, r = (34 + 85 * q) * (1 + (f ? f.aaben : 0) * 0.5);
+      ctx.globalAlpha = Math.min(1, q * 8) * (1 - q); ctx.drawImage(T('roeg'), 678 + Math.sin(q * 5 + k) * 26 + q * 70 - r, 60 - q * 270 - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1; ctx.drawImage(T('hus'), 0, 0);
+    if (f) {
+      enDel(ctx, s.kilde, f, V_OJE, 270, 584, 8.2, 19, 15, 0.9, 1.1); enDel(ctx, s.kilde, f, H_OJE, 630, 584, 8.2, 19, 15, 0.9, 1.1);
+      enDel(ctx, s.kilde, f, LAEBER, 450, 884, 6.6, 38, 34, -0.35, 1.0);
+    }
+    ctx.restore();
+  });
+};
+
+// Barnets egen tegning. Den sorte plet er et hul, og bag hullet er ansigtet.
+const TEGNING = { b: 2230, h: 1218, x: 965, y: 566, rx: 272, ry: 226, sort: 352, brun: '#ae5d1e' };
+const tegning = (ctx, s) => {
+  const { W, H, t } = s, d = TEGNING, g = Math.min(s.b * 1.01 / 1010, W / 1080), y0 = s.b * 1.01 - d.h * g, x0 = d.b * g > W ? klem(W / 2 - d.x * g, W - d.b * g, 0) : (W - d.b * g) / 2;
+  // fortsæt tegningens farver ud til skærmens kanter
+  ctx.fillStyle = d.brun; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, Math.max(0, x0 + d.sort * g), H);
+  ctx.save(); ctx.translate(x0, y0); ctx.scale(g, g);
+  ctx.save(); ctx.beginPath(); ctx.rect(d.x - d.rx, d.y - d.ry, d.rx * 2, d.ry * 2); ctx.clip();
+  ctx.fillStyle = '#000'; ctx.fillRect(d.x - d.rx, d.y - d.ry, d.rx * 2, d.ry * 2);
+  const l = [...s.f].sort((a, b) => a.pts[168][0] - b.pts[168][0]), n = l.length;
+  l.forEach((f, i) => {
+    ctx.save();
+    if (n === 1) { // ét ansigt fylder hele pletten, fra panden til under munden
+      const p = f.raa || f.pts, top = lokal(f, p[10])[1] * 0.62, bund = lokal(f, p[17])[1] + 7, k = Math.min(4.0, d.ry * 1.72 / (bund - top)) / f.u, m = (top + bund) / 2 * f.u, co = Math.cos(f.rul), si = Math.sin(f.rul);
+      ctx.translate(d.x + 28, d.y + 16); ctx.rotate(-f.rul * 0.6); ctx.scale(k, k); ctx.translate(-(p[168][0] - si * m), -(p[168][1] + co * m)); ctx.drawImage(s.kilde, 0, 0);
+    } else {
+      const r = Math.min(d.rx / n * 0.98, d.ry * 0.72); ctx.translate(d.x + (i - (n - 1) / 2) * r * 2.02, d.y + Math.sin(t * 3 + i * 2) * 5); ctx.rotate(klem(f.rul, -0.5, 0.5) * 0.7); heltAnsigt(ctx, s.kilde, f, r, r * 1.3, 1, 1.2);
+    }
+    ctx.restore();
+  });
+  ctx.restore();
+  ctx.drawImage(billeder['billeder/tegning.webp'], 0, 0, d.b, d.h); ctx.restore();
+};
+
 const pommes = (ctx, s) => {
   const side = Math.max(s.W, s.H); baggrund(ctx, billeder['billeder/ketchup.webp'], s.W, s.H);
   const b = billeder['billeder/fritte.webp'], liste = s.f.length ? [...s.f].sort((p, q) => p.pts[168][0] - q.pts[168][0]) : [null], n = liste.length;
@@ -241,6 +297,8 @@ export const SCENER = {
   kartoffel: S('kartoffel', ting('billeder/kartoffel.webp', 236, 'billeder/jord.webp', { oje: 1.7, mund: 1.55, y: -34, skygge: true }), 'billeder/kartoffel.webp', 'billeder/jord.webp'),
   nugget: S('nugget', ting('billeder/nugget.webp', 236, 'billeder/drivein.webp', { oje: 1.65, mund: 1.5, y: -36 }), 'billeder/nugget.webp', 'billeder/drivein.webp'),
   chips: S('chips', chips, 'billeder/chip0.webp', 'billeder/chipsbg.webp', SMAA),
+  hus: S('hus', hus, ['himmel', 'sol', 'sky', 'regnbue', 'graes', 'roeg', 'hus'].map(n => `billeder/tegn${n}.webp`)),
+  tegning: S('tegning', tegning, 'billeder/tegning.webp'),
   pommes: S('pommes', pommes, 'billeder/fritte.webp', 'billeder/ketchup.webp'),
   kylling: S('kylling', kylling, 'billeder/spand.webp', SLOTS.kylling.filer),
   kanin: S('kanin', kaninScene, SLOTS.kanin.filer),
