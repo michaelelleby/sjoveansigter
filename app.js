@@ -1,5 +1,6 @@
 import { MASKER, lavAnsigt, tegnetAnsigt, tegnBarn } from './masks.js';
 import { lavSpejl } from './spejl.js';
+import { tegnScene, klargoer, erKlar } from './scener.js';
 
 const $ = id => document.getElementById(id);
 const video = $('video'), lag = $('lag'), ctx = lag.getContext('2d');
@@ -7,7 +8,7 @@ const optag = document.createElement('canvas'), optagCtx = optag.getContext('2d'
 const DEMO = new URLSearchParams(location.search).has('demo'); // ?demo: tegnet barn i stedet for kamera
 const MAX_SIDE = 1280, MAX_ANSIGTER = 3;
 
-let maske = MASKER[0], retning = 'user', stream = null, koerer = false, runde = 0;
+let maske = MASKER[0], vistMaske = maske, retning = 'user', stream = null, koerer = false, runde = 0;
 let ansigter = [], spejl = null, finderKlar = false, finder = null;
 
 // ---------- Ansigtsfinder (kører på iPad'en, alt ligger i vendor/) ----------
@@ -121,21 +122,31 @@ async function loop(min) {
 }
 
 function tegnAlt(t) {
+  // En scene vises først, når dens billeder er hentet. Indtil da beholder vi den forrige maske.
+  const knapper = $('masker').offsetHeight;
+  if (!maske.scene || erKlar(maske.scene)) vistMaske = maske;
+  $('scene').classList.toggle('billedscene', !!vistMaske.scene);
+  if (vistMaske.scene && erKlar(vistMaske.scene)) {
+    const k = Math.min(devicePixelRatio || 1, 1440 / Math.max(innerWidth, innerHeight)), W = Math.round(innerWidth * k), H = Math.round(innerHeight * k);
+    if (lag.width !== W || lag.height !== H) { lag.width = W; lag.height = H; }
+    tegnScene(ctx, vistMaske.scene, optag, ansigter, t, W, H, H - knapper * k);
+    return;
+  }
   const buler = [];
-  if (maske.bul) for (const f of ansigter) {
+  if (vistMaske.bul) for (const f of ansigter) {
     const l = Math.hypot(f.R[0], f.R[1]) || 1;
-    for (const b of maske.bul(f)) buler.push({ x: b.p[0], y: b.p[1], rx: b.rx * f.u, ry: b.ry * f.u, k: b.k, cos: f.R[0] / l, sin: f.R[1] / l });
+    for (const b of vistMaske.bul(f)) buler.push({ x: b.p[0], y: b.p[1], rx: b.rx * f.u, ry: b.ry * f.u, k: b.k, cos: f.R[0] / l, sin: f.R[1] / l });
   }
   spejl(optag, buler);
   if (lag.width !== optag.width || lag.height !== optag.height) { lag.width = optag.width; lag.height = optag.height; }
   ctx.clearRect(0, 0, lag.width, lag.height);
   // den del af billedet, der ses over knapperne (billedet er beskåret, så det fylder skærmen)
   const k = Math.max(innerWidth / lag.width, innerHeight / lag.height), halv = innerWidth / k / 2;
-  const udsyn = { v: lag.width / 2 - halv, h: lag.width / 2 + halv, b: lag.height / 2 + (innerHeight / 2 - $('masker').offsetHeight) / k };
+  const udsyn = { v: lag.width / 2 - halv, h: lag.width / 2 + halv, b: lag.height / 2 + (innerHeight / 2 - knapper) / k };
   for (const f of ansigter) f.udsyn = udsyn;
-  if (maske.tegn) {
+  if (vistMaske.tegn) {
     // de fjerneste ansigter først, så de nærmeste ligger øverst
-    for (const f of [...ansigter].sort((a, b) => a.u - b.u)) maske.tegn(ctx, f, t);
+    for (const f of [...ansigter].sort((a, b) => a.u - b.u)) vistMaske.tegn(ctx, f, t);
   }
 }
 
@@ -159,6 +170,7 @@ function vis(skaerm) { document.body.dataset.skaerm = skaerm; }
 const demoMinde = {};
 function vaelg(m, rul = true) {
   maske = m;
+  klargoer(m.scene).then(ok => { if (!ok && maske === m) return klargoer(m.scene); }).catch(e => { console.error(e); if (maske === m) vaelg(MASKER[(MASKER.indexOf(m) + 1) % MASKER.length]); });
   // nyt valg giver et fyldt bæger
   glemt = null;
   for (const { minde } of [...forrige, { minde: demoMinde }]) for (const k in minde) delete minde[k];
@@ -171,14 +183,21 @@ function vaelg(m, rul = true) {
 
 for (const m of MASKER) {
   const b = document.createElement('button');
-  b.dataset.id = m.id; b.style.setProperty('--farve', m.farve);
+  b.dataset.id = m.id;
+  if (m.scene) {
+    b.setAttribute('aria-label', m.navn); b.className = 'foto';
+    b.append(Object.assign(new Image(), { src: `billeder/ikon_${m.id}.webp`, alt: '', draggable: false }));
+    b.onclick = () => vaelg(m); $('masker').append(b);
+    continue;
+  }
+  b.style.setProperty('--farve', m.farve);
   b.setAttribute('aria-label', m.navn);
   const c = document.createElement('canvas');
   c.width = c.height = 240;
   const k = c.getContext('2d');
-  const f = tegnetAnsigt(m.id === 'baeger' ? 84 : 120, m.id === 'kanin' || m.id === 'monster' || m.id === 'klovn' || m.id === 'pommes' || m.id === 'kartoffel' ? 142 : 126, 1,
-    { aaben: ['enhjorning', 'drage', 'hund'].includes(m.id) ? 0.75 : 0 });
-  if (m.id === 'baeger') f.minde = { niveau: 0.65 };
+  const f = tegnetAnsigt(m.id === 'baeger' ? 84 : 120, ['kaninmaske', 'monster', 'klovn'].includes(m.id) ? 142 : 126, 1,
+    { aaben: ['enhjorning', 'drage', 'hund', 'regnbue'].includes(m.id) ? 0.75 : 0 });
+  f.minde = { niveau: 0.65, ud: 1 };
   tegnBarn(k, f, m.snyd);
   m.tegn?.(k, f, 0.4);
   b.append(c);
@@ -208,11 +227,11 @@ $('igen').onclick = startKamera;
 
 // Startskærm: tegnet barn, der prøver maskerne
 {
-  const c = $('forside'), k = c.getContext('2d');
+  const c = $('forside'), k = c.getContext('2d'), FORSIDE = MASKER.filter(m => !m.scene && m.id !== 'regnbue');
   let sidst = null, forsideMinde = {};
   const tegn = () => {
     if (document.body.dataset.skaerm !== 'start') return;
-    const t = performance.now() / 1000, m = MASKER[Math.floor(t / 2.2) % MASKER.length];
+    const t = performance.now() / 1000, m = FORSIDE[Math.floor(t / 2.2) % FORSIDE.length];
     if (m !== sidst) { sidst = m; forsideMinde = {}; }
     k.clearRect(0, 0, 900, 1000);
     const f = tegnetAnsigt(450, 420, 3.5, { drej: Math.sin(t * 1.6) * 0.09, aaben: m.tegn ? 0.6 * Math.max(0, Math.sin(t * 2.8)) : 0 });

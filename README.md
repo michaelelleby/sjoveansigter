@@ -4,7 +4,8 @@ Live masker til kameraet på iPad, lavet til børn omkring 4 år. Gratis, open s
 
 ![Seks af maskerne på et tegnet barn](eksempel.png)
 
-- 17 masker: nugget, pommes frites, kartoffel, bæger med sugerør, kat, enhjørning, drage, hund, løve, klovn, monster, pirat, kanin og fire tryllespejle (kæmpe øjne, kæmpe mund, ballonhoved, bittelille ansigt)
+- Syv fotorealistiske: kartoffel i jorden, nugget ved en drive-in, pomfrit i ketchup, regnbue ud af munden, dansende kylling, kanindragt og rensdyr i sneen
+- 14 tegnede: bæger med sugerør, kat, enhjørning, drage, hund, løve, klovn, monster, pirat, kaninører og fire tryllespejle (kæmpe øjne, kæmpe mund, ballonhoved, bittelille ansigt)
 - Åbn munden, og der kommer regnbue, ild eller tunge ud
 - Bægeret tømmes langsomt, mens man drikker (åben eller spidset mund), og fyldes selv igen. Farten står i `DRIKKETID` i `masks.js`
 - Op til tre ansigter på én gang, både med forreste og bageste kamera
@@ -61,10 +62,12 @@ Tilføj `{ id: 'naese', navn: 'Rød næse', farve: '#fff', tegn: naese }` til `M
 | --- | --- |
 | `app.js` | Kamera, ansigtsfinder, knapper |
 | `masks.js` | Alle masker |
+| `scener.js` | De fotorealistiske scener |
+| `billeder/` | Billeder til scenerne, se `billeder/KILDER.md` |
 | `spejl.js` | Tegner billedet og trækker det skævt |
 | `sw.js` | Gør appen klar til offline brug |
 | `vendor/face_mesh/` | MediaPipe Face Mesh, uændret |
 
 ## Licens
 
-MIT, se `LICENSE`. MediaPipe Face Mesh er Apache 2.0, se `vendor/face_mesh/LICENSE`.
+Koden er MIT, se `LICENSE`. Billedernes licenser står i `billeder/KILDER.md`. MediaPipe Face Mesh er Apache 2.0, se `vendor/face_mesh/LICENSE`.

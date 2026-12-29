@@ -1,0 +1,229 @@
+// Fotorealistiske scener: et baggrundsbillede, en figur og barnets egne øjne, mund eller ansigt.
+// Billederne ligger i billeder/. Hvor de kommer fra, står i billeder/KILDER.md.
+
+const V_OJE = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+const H_OJE = [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466];
+const LAEBER = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152,
+  148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+export const PUNKTER = { V_OJE, H_OJE, LAEBER, OVAL };
+export const SCENE_FILER = [];
+
+const klem = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerred = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const filer = (navn, n) => Array.from({ length: n }, (_, i) => `billeder/${navn}_${String(i).padStart(2, '0')}.webp`);
+
+// ---------- Billeder: kun den valgte scenes billeder ligger i hukommelsen ----------
+
+async function hent(url) {
+  const blob = await (await fetch(url)).blob();
+  if (window.createImageBitmap) return createImageBitmap(blob);
+  const i = new Image(); i.src = URL.createObjectURL(blob); await i.decode(); return i;
+}
+let aktiv = null, billeder = {}, valg = 0;
+export async function klargoer(scene) {
+  if (aktiv === scene) return true;
+  const nr = ++valg;
+  if (!scene) { slip(billeder); billeder = {}; aktiv = null; return true; }
+  const nye = {};
+  await Promise.all(scene.filer.map(async f => { nye[f] = await hent(f); }));
+  if (nr !== valg) { slip(nye); return false; }
+  slip(billeder); billeder = nye; aktiv = scene;
+  return true;
+}
+const slip = b => Object.values(b).forEach(i => i.close?.());
+
+// ---------- Udklip fra kameraet ----------
+
+const kladde = [];
+let kladdeNr = 0, maskeLaerred = null;
+/** Klipper et stykke ud af kamerabilledet, rettet op og med blød kant. S = pixels pr. ansigtsenhed. */
+function udklip(kilde, f, midte, halvB, halvH, S, liste, pad, blur) {
+  const w = Math.ceil(halvB * 2 * S), h = Math.ceil(halvH * 2 * S);
+  const c = kladde[kladdeNr] ||= lerred(8, 8); kladdeNr++;
+  if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
+  maskeLaerred ||= lerred(8, 8);
+  if (maskeLaerred.width < w || maskeLaerred.height < h) { maskeLaerred.width = Math.max(maskeLaerred.width, w); maskeLaerred.height = Math.max(maskeLaerred.height, h); }
+  const k = c.getContext('2d'), m = maskeLaerred.getContext('2d');
+  const s = S / f.u, co = Math.cos(-f.rul) * s, si = Math.sin(-f.rul) * s;
+  k.setTransform(1, 0, 0, 1, 0, 0); k.globalCompositeOperation = 'source-over'; k.clearRect(0, 0, c.width, c.height);
+  k.setTransform(co, si, -si, co, w / 2 - (co * midte[0] - si * midte[1]), h / 2 - (si * midte[0] + co * midte[1]));
+  k.drawImage(kilde, 0, 0);
+  // Masken er skyggen af en form, der ligger uden for lærredet. Det giver blød kant, også i Safari.
+  m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, maskeLaerred.width, maskeLaerred.height);
+  m.shadowColor = '#000'; m.shadowBlur = blur * S; m.shadowOffsetX = 4000; m.fillStyle = '#000';
+  m.beginPath();
+  for (const i of liste) {
+    const dx = f.pts[i][0] - midte[0], dy = f.pts[i][1] - midte[1];
+    let x = (co * dx - si * dy), y = (si * dx + co * dy);
+    const l = Math.hypot(x, y) || 1; x += x / l * pad * S; y += y / l * pad * S;
+    m.lineTo(x + w / 2 - 4000, y + h / 2);
+  }
+  m.closePath(); m.fill(); m.fill();
+  k.setTransform(1, 0, 0, 1, 0, 0); k.globalCompositeOperation = 'destination-in'; k.drawImage(maskeLaerred, 0, 0);
+  return { c, w, h };
+}
+const snit = (f, liste) => { const p = [0, 0]; for (const i of liste) { p[0] += f.pts[i][0]; p[1] += f.pts[i][1]; } return [p[0] / liste.length, p[1] / liste.length]; };
+
+/** Et punkt i ansigts-enheder, målt fra næseroden og rettet op. */
+function lokal(f, p) {
+  const dx = (p[0] - f.pts[168][0]) / f.u, dy = (p[1] - f.pts[168][1]) / f.u, co = Math.cos(-f.rul), si = Math.sin(-f.rul);
+  return [co * dx - si * dy, si * dx + co * dy];
+}
+/** Øjne og mund, forstørret. g = skærm-pixels pr. ansigtsenhed. Papiret er allerede flyttet til næseroden. */
+function oejneOgMund(ctx, kilde, f, g, { oje = 1.55, mund = 1.45, samlet = 1, loeft = 0 } = {}) {
+  for (const [liste, stor, hb, hh, pad, blur] of [[V_OJE, oje, 19, 15, 2.6, 1.9], [H_OJE, oje, 19, 15, 2.6, 1.9], [LAEBER, mund, 38, 34, 1.2, 1.6]]) {
+    const p = snit(f, liste), [x, y] = lokal(f, p), u = udklip(kilde, f, p, hb, hh, 6, liste, pad, blur), w = hb * 2 * g * stor, h = hh * 2 * g * stor;
+    ctx.drawImage(u.c, 0, 0, u.w, u.h, x * samlet * g - w / 2, (y * (liste === LAEBER ? 1 : samlet) + loeft) * g - h / 2, w, h);
+  }
+}
+/** Hele ansigtet, så det fylder en oval med radius rx, ry. */
+function heltAnsigt(ctx, kilde, f, rx, ry, pad, blur) {
+  const p = [(f.pts[10][0] + f.pts[152][0]) / 2, (f.pts[10][1] + f.pts[152][1]) / 2], u = udklip(kilde, f, p, 62, 82, 4, OVAL, pad, blur);
+  const hoejde = Math.hypot(f.pts[10][0] - f.pts[152][0], f.pts[10][1] - f.pts[152][1]) / f.u / 2;
+  const k = Math.max(rx / 47, ry / Math.max(52, hoejde - 3));
+  ctx.drawImage(u.c, 0, 0, u.w, u.h, -62 * k, -82 * k, 124 * k, 164 * k);
+}
+
+// ---------- Tegning ----------
+
+function baggrund(ctx, b, W, H) { const s = Math.max(W, H); ctx.drawImage(b, (W - s) / 2, (H - s) / 2, s, s); }
+function skygge(ctx, x, y, rx, ry, styrke) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(rx, ry);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(10,12,25,${styrke})`); g.addColorStop(0.55, `rgba(10,12,25,${styrke * 0.55})`); g.addColorStop(1, 'rgba(10,12,25,0)');
+  ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+}
+/** Kartoffel og nugget: tingen følger barnets hoved rundt på skærmen. */
+function ting(sprite, enheder, bg, valgmuligheder) {
+  return (ctx, s) => {
+    baggrund(ctx, billeder[bg], s.W, s.H);
+    const b = billeder[sprite], liste = s.f.length ? s.f : [null];
+    for (const f of liste) {
+      const max = s.b * 0.92 / Math.sqrt(liste.length), h = f ? klem(f.u * s.k * enheder, s.b * 0.42, max) : s.b * 0.7, w = h * b.width / b.height, g = h / enheder;
+      const a = f ? f.rul : Math.sin(s.t * 1.5) * 0.05, hop = Math.sin(s.t * 3) * h * 0.006;
+      const m = f ? s.paa([(f.pts[10][0] + f.pts[152][0]) / 2, (f.pts[10][1] + f.pts[152][1]) / 2]) : [s.W / 2, s.b / 2];
+      const x = klem(m[0], Math.min(w * 0.45, s.W / 2), Math.max(s.W - w * 0.45, s.W / 2)), y = klem(m[1], h * 0.5, Math.max(h * 0.5, s.b - h * 0.47)) + hop;
+      if (valgmuligheder.skygge) skygge(ctx, x + w * 0.05, y + h * 0.05, w * 0.72, h * 0.62, 0.62);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+      ctx.drawImage(b, -w / 2, -h / 2, w, h);
+      if (f) { ctx.translate(0, valgmuligheder.y * g); oejneOgMund(ctx, s.kilde, f, g, valgmuligheder); }
+      ctx.restore();
+    }
+  };
+}
+/** Figur med hul til ansigtet (hul: true) eller hoved ovenpå (hul: false). */
+function figur(ctx, s, navn, f, midtX, bund, hoejde, { fase = 0, fart = 1, hul = true, gulv = true } = {}) {
+  const S = SLOTS[navn], n = S.slot.length, i = Math.floor((s.t * 14 * fart + fase * n) % n), b = billeder[S.filer[i]], q = S.slot[i];
+  const h = hoejde, w = h * b.width / b.height, x = midtX - w / 2, y = bund - h;
+  const cx = x + q.x * w, cy = y + q.y * h, rx = q.rx * w, ry = q.ry * h, a = q.r + klem(f.rul, -0.6, 0.6) * (hul ? 0.65 : 1);
+  if (gulv) skygge(ctx, midtX, bund - h * 0.045, w * 0.42, h * 0.055, 0.5);
+  ctx.save();
+  if (n === 1) { // ét stillbillede: figuren vugger og hopper lidt
+    const v = s.t * 5 * fart + fase * 6;
+    ctx.translate(midtX, bund - Math.abs(Math.sin(v)) * h * 0.022); ctx.rotate(Math.sin(v) * 0.045); ctx.translate(-midtX, -bund);
+  }
+  if (!hul) ctx.drawImage(b, x, y, w, h);
+  ctx.save(); ctx.translate(cx, cy);
+  if (hul) {
+    ctx.save(); ctx.rotate(q.r); ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.07, ry * 1.07, 0, 0, 7); ctx.clip();
+    ctx.fillStyle = '#1b1311'; ctx.fillRect(-rx * 1.2, -ry * 1.2, rx * 2.4, ry * 2.4);
+    ctx.rotate(a - q.r); heltAnsigt(ctx, s.kilde, f, rx, ry, 3, 1.5); ctx.rotate(q.r - a);
+    ctx.scale(rx, ry); const g = ctx.createRadialGradient(0, 0.06, 0.70, 0, 0, 1.06); g.addColorStop(0, 'rgba(20,8,4,0)'); g.addColorStop(1, 'rgba(20,8,4,.62)'); ctx.fillStyle = g; ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
+    ctx.restore();
+  } else {
+    ctx.rotate(a); skygge(ctx, 0, ry * 0.86, rx * 0.95, ry * 0.34, 0.6); heltAnsigt(ctx, s.kilde, f, rx, ry, 0.5, 1.1);
+  }
+  ctx.restore();
+  if (hul) ctx.drawImage(b, x, y, w, h);
+  ctx.restore();
+}
+function raekke(ctx, s, navn, hoejde, bredde, opt) {
+  const l = [...s.f].sort((a, b) => a.pts[168][0] - b.pts[168][0]), n = l.length;
+  l.forEach((f, i) => {
+    const h = Math.min(hoejde * s.b, s.W / n * bredde), m = s.paa(f.pts[168])[0], fri = s.W / n;
+    figur(ctx, s, navn, f, fri * (i + 0.5) + klem((m - s.W / 2) / s.W, -0.5, 0.5) * fri * 0.3, s.b * opt.bund, h, { ...opt, fase: i * 0.37 });
+  });
+}
+
+const kylling = (ctx, s) => { baggrund(ctx, billeder['billeder/spand.webp'], s.W, s.H); raekke(ctx, s, 'kylling', 0.71, 0.80, { hul: false, bund: 1.0, gulv: false }); };
+const kaninScene = (ctx, s) => {
+  const g = ctx.createLinearGradient(0, 0, 0, s.H); g.addColorStop(0, '#f4f6fa'); g.addColorStop(0.66, '#e4e8f0'); g.addColorStop(0.74, '#d3d8e2'); g.addColorStop(1, '#eceff5');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, s.W, s.H); raekke(ctx, s, 'kanin', 1.0, 1.2, { bund: 1.03 });
+};
+function sne(ctx, s, lag) {
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 46; i++) {
+    const r = (0.0016 + 0.0042 * ((i * 0.618) % 1) ** 2) * s.H * (lag ? 1.7 : 1), fart = 0.05 + 0.09 * ((i * 0.37 + lag * 0.5) % 1) + lag * 0.05;
+    const y = ((i * 0.7548 + s.t * fart) % 1.1 - 0.05) * s.H, x = ((i * 0.5698 + lag * 0.31 + Math.sin(s.t * 0.7 + i) * 0.015) % 1) * s.W;
+    ctx.globalAlpha = 0.45 + 0.5 * ((i * 0.23) % 1); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+const rensdyr = (ctx, s) => {
+  baggrund(ctx, billeder['billeder/sne.webp'], s.W, s.H); sne(ctx, s, 0);
+  if (s.f.length) {
+    const l = [...s.f].sort((a, b) => a.pts[168][0] - b.pts[168][0]), h = Math.min(s.b * 0.86, s.W * 0.66);
+    figur(ctx, s, 'loft', l[l.length > 1 ? 1 : 0], s.W * 0.715, s.b * 0.95, h, { fart: 0.42 });
+    figur(ctx, s, 'lob', l[0], s.W * 0.265, s.b * 1.0, h, { fart: 1 });
+  }
+  sne(ctx, s, 1);
+};
+const pommes = (ctx, s) => {
+  const side = Math.max(s.W, s.H); baggrund(ctx, billeder['billeder/ketchup.webp'], s.W, s.H);
+  const b = billeder['billeder/fritte.webp'], liste = s.f.length ? [...s.f].sort((p, q) => p.pts[168][0] - q.pts[168][0]) : [null], n = liste.length;
+  liste.forEach((f, i) => {
+    const bx = s.W / 2 + (i - (n - 1) / 2) * side * 0.21, by = s.H / 2 + (0.557 - 0.5) * side + (i % 2) * side * 0.03;
+    const h = Math.min(side * 0.50, by - s.H * 0.03) * (1 + 0.02 * Math.sin(s.t * 6 + i)), w = side * 0.135 / Math.sqrt(n);
+    const a = (f ? klem(f.rul * 0.8 + (s.paa(f.pts[168])[0] / s.W - 0.5) * 0.45 / n, -0.5, 0.5) : 0) + Math.sin(s.t * 2.6 + i * 2) * 0.035;
+    ctx.save();
+    // bunden dypper ned i ketchuppen
+    ctx.beginPath(); ctx.moveTo(-9, -9); ctx.lineTo(s.W + 9, -9); ctx.lineTo(s.W + 9, by); ctx.lineTo(bx + w * 0.8, by); ctx.ellipse(bx, by, w * 0.8, w * 0.26, 0, 0, Math.PI); ctx.lineTo(-9, by); ctx.closePath(); ctx.clip();
+    ctx.translate(bx, by + w * 0.2); ctx.rotate(a);
+    arme(ctx, w, h, s.t + i * 1.3, f ? f.aaben : 0);
+    ctx.drawImage(b, -w / 2, -h, w, h);
+    const g = ctx.createLinearGradient(0, -h * 0.16, 0, 0); g.addColorStop(0, 'rgba(150,20,4,0)'); g.addColorStop(0.75, 'rgba(150,16,3,.65)'); g.addColorStop(1, 'rgba(110,8,2,.95)');
+    ctx.globalCompositeOperation = 'source-atop'; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = g; ctx.fillRect(-w * 0.44, -h * 0.16, w * 0.90, h * 0.16);
+    if (f) { ctx.translate(0, -h * 0.80); oejneOgMund(ctx, s.kilde, f, w / 62, { oje: 1.45, mund: 1.2, loeft: 0 }); }
+    ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.ellipse(bx, by + w * 0.02, w * 0.72, w * 0.25, 0, 0, Math.PI); ctx.lineWidth = w * 0.10; ctx.strokeStyle = 'rgba(120,8,2,.55)'; ctx.stroke(); ctx.beginPath(); ctx.ellipse(bx, by + w * 0.06, w * 0.74, w * 0.25, 0, 0.5, 2.0); ctx.lineWidth = w * 0.03; ctx.strokeStyle = 'rgba(255,190,170,.6)'; ctx.stroke(); ctx.restore();
+  });
+};
+function arme(ctx, w, h, t, aaben) {
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle = '#17110d';
+  for (const s of [-1, 1]) {
+    const v = Math.sin(t * 5 + s) * 0.35 + aaben * 0.7, x0 = s * w * 0.42, y0 = -h * 0.47, x1 = s * w * 0.95, y1 = y0 + w * 0.32 - v * w * 0.2, x2 = s * w * (1.02 + 0.16 * Math.cos(t * 5)), y2 = y0 - w * (0.35 + v * 0.6);
+    ctx.lineWidth = w * 0.075; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y1, x2, y2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x2, y2, w * 0.095, 0, 7); ctx.fill();
+    ctx.lineWidth = w * 0.06; ctx.beginPath(); for (const q of [-0.5, 0, 0.5]) { ctx.moveTo(x2, y2); ctx.lineTo(x2 + Math.sin(q + s * 0.2) * w * 0.2, y2 - Math.cos(q) * w * 0.2); } ctx.stroke();
+  }
+}
+
+/*SLOTS*/
+// Hvor ansigtet sidder i hvert billede (lavet sammen med billederne)
+const SLOTS = {
+  kylling: { filer: filer('kylling', 1), slot: [{x:0.5223,y:-0.0375,rx:0.1467,ry:0.2354,r:0.0966}] },
+  kanin: { filer: filer('kanin', 12), slot: [{x:0.5014,y:0.2928,rx:0.1315,ry:0.1424,r:0.0},{x:0.523,y:0.2838,rx:0.1315,ry:0.1424,r:-0.0351},{x:0.5391,y:0.2755,rx:0.1313,ry:0.1423,r:-0.0608},{x:0.5455,y:0.2691,rx:0.1311,ry:0.1419,r:-0.0702},{x:0.5402,y:0.2659,rx:0.1309,ry:0.1413,r:-0.0606},{x:0.524,y:0.2671,rx:0.1308,ry:0.1407,r:-0.0348},{x:0.5014,y:0.2734,rx:0.1306,ry:0.1405,r:0.0},{x:0.4787,y:0.2671,rx:0.1308,ry:0.1407,r:0.0348},{x:0.4626,y:0.2659,rx:0.1309,ry:0.1413,r:0.0606},{x:0.4572,y:0.2691,rx:0.1311,ry:0.1419,r:0.0702},{x:0.4636,y:0.2755,rx:0.1312,ry:0.1423,r:0.0608},{x:0.4797,y:0.2838,rx:0.1313,ry:0.1424,r:0.0351}] },
+  lob: { filer: filer('lob', 1), slot: [{x:0.5151,y:0.3298,rx:0.2095,ry:0.1146,r:0.0103}] },
+  loft: { filer: filer('loft', 1), slot: [{x:0.5007,y:0.3494,rx:0.136,ry:0.1275,r:0.0}] },
+};
+/*SLUT*/
+
+const S = (navn, tegn, ...f) => ({ navn, tegn, filer: f.flat() });
+export const SCENER = {
+  kartoffel: S('kartoffel', ting('billeder/kartoffel.webp', 236, 'billeder/jord.webp', { oje: 1.7, mund: 1.55, y: -34, skygge: true }), 'billeder/kartoffel.webp', 'billeder/jord.webp'),
+  nugget: S('nugget', ting('billeder/nugget.webp', 236, 'billeder/drivein.webp', { oje: 1.65, mund: 1.5, y: -36 }), 'billeder/nugget.webp', 'billeder/drivein.webp'),
+  pommes: S('pommes', pommes, 'billeder/fritte.webp', 'billeder/ketchup.webp'),
+  kylling: S('kylling', kylling, 'billeder/spand.webp', SLOTS.kylling.filer),
+  kanin: S('kanin', kaninScene, SLOTS.kanin.filer),
+  rensdyr: S('rensdyr', rensdyr, 'billeder/sne.webp', SLOTS.lob.filer, SLOTS.loft.filer),
+};
+
+/** Tegner hele scenen. kilde = kamerabilledet, ansigter = fundne ansigter i kamerabilledets pixels, b = overkanten af knapperne. */
+export function tegnScene(ctx, scene, kilde, ansigter, t, W, H, b) {
+  kladdeNr = 0;
+  const k = Math.max(W / kilde.width, H / kilde.height);
+  for (const f of ansigter) f.rul = Math.atan2(f.R[1], f.R[0]);
+  ctx.imageSmoothingQuality = 'high';
+  scene.tegn(ctx, { W, H, b, t, k, kilde, f: ansigter, paa: p => [(p[0] - kilde.width / 2) * k + W / 2, (p[1] - kilde.height / 2) * k + H / 2] });
+}
+export const erKlar = scene => aktiv === scene;
