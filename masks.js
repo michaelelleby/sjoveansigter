@@ -414,9 +414,10 @@ const baeger = (ctx, f, t) => {
 // bul: {p: midte, rx, ry (ansigts-enheder), k: styrke}. Plus = større, minus = mindre.
 
 export const MASKER = [
-  // De seks første er fotorealistiske scener, se scener.js
+  // Dem med scene er fotorealistiske scener, se scener.js
   { id: 'kartoffel', navn: 'Kartoffel i jorden', scene: SCENER.kartoffel },
   { id: 'nugget', navn: 'Nugget', scene: SCENER.nugget },
+  { id: 'chips', navn: 'Kartoffelchips', scene: SCENER.chips },
   { id: 'pommes', navn: 'Pomfrit i ketchup', scene: SCENER.pommes },
   { id: 'regnbue', navn: 'Regnbue ud af munden', farve: '#dfe9ff', snyd: { oje: 1.6 }, tegn: storRegnbue,
     bul: f => [...[-1, 1].map(s => ({ p: oje(f, s), rx: 27, ry: 27, k: 0.52 })), { p: midt(f.pts[13], f.pts[14]), rx: 52, ry: 46, k: 0.30 }] },

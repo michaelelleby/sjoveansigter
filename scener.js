@@ -103,7 +103,7 @@ function skygge(ctx, x, y, rx, ry, styrke) {
 /** Kartoffel og nugget: tingen følger barnets hoved rundt på skærmen. */
 function ting(sprite, enheder, bg, valgmuligheder) {
   return (ctx, s) => {
-    baggrund(ctx, billeder[bg], s.W, s.H);
+    baggrund(ctx, billeder[bg], s.W, s.H); valgmuligheder.bagved?.(ctx, s);
     const b = billeder[sprite], liste = s.f.length ? s.f : [null];
     for (const f of liste) {
       const max = s.b * 0.92 / Math.sqrt(liste.length), h = f ? klem(f.u * s.k * enheder, s.b * 0.42, max) : s.b * 0.7, w = h * b.width / b.height, g = h / enheder;
@@ -175,6 +175,27 @@ const rensdyr = (ctx, s) => {
   }
   sne(ctx, s, 1);
 };
+// Det regner med chips, og der kommer mange flere, når nogen åbner munden
+const SMAA = ['billeder/chiplille.webp', 'billeder/chip1.webp', 'billeder/chip2.webp'];
+let regn = [], regnT = 0, regnKoe = 0;
+function chipsregn(ctx, s, foran) {
+  if (!foran) {
+    const dt = klem(s.t - regnT, 0, 0.1); regnT = s.t;
+    regnKoe += dt * (1.5 + 16 * Math.max(0, ...s.f.map(f => f.aaben)));
+    while (regnKoe > 1) { regnKoe--; if (regn.length < 45) regn.push({ x: Math.random(), y: -0.15, v: 0.25 + Math.random() * 0.25, a: Math.random() * 6.3, d: (Math.random() - 0.5) * 5, k: Math.random() * 3 | 0, r: 0.10 + Math.random() * 0.07, foran: Math.random() < 0.35 }); }
+    for (const c of regn) { c.v += dt * 0.55; c.y += c.v * dt; c.a += c.d * dt; }
+    regn = regn.filter(c => c.y < 1.2);
+  }
+  const m = Math.min(s.W, s.H);
+  for (const c of regn) if (c.foran === foran) {
+    const b = billeder[SMAA[c.k]], w = c.r * m * (foran ? 1.35 : 1), h = w * b.height / b.width;
+    ctx.save(); ctx.translate(c.x * s.W, c.y * s.H); ctx.rotate(c.a); ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.cos(c.a * 1.3))); // vipper i luften
+    ctx.drawImage(b, -w / 2, -h / 2, w, h); ctx.restore();
+  }
+}
+const storChip = ting('billeder/chip0.webp', 218, 'billeder/chipsbg.webp', { oje: 1.6, mund: 1.5, y: -30, skygge: true, bagved: (ctx, s) => chipsregn(ctx, s, false) });
+const chips = (ctx, s) => { storChip(ctx, s); chipsregn(ctx, s, true); };
+
 const pommes = (ctx, s) => {
   const side = Math.max(s.W, s.H); baggrund(ctx, billeder['billeder/ketchup.webp'], s.W, s.H);
   const b = billeder['billeder/fritte.webp'], liste = s.f.length ? [...s.f].sort((p, q) => p.pts[168][0] - q.pts[168][0]) : [null], n = liste.length;
@@ -219,6 +240,7 @@ const S = (navn, tegn, ...f) => ({ navn, tegn, filer: f.flat() });
 export const SCENER = {
   kartoffel: S('kartoffel', ting('billeder/kartoffel.webp', 236, 'billeder/jord.webp', { oje: 1.7, mund: 1.55, y: -34, skygge: true }), 'billeder/kartoffel.webp', 'billeder/jord.webp'),
   nugget: S('nugget', ting('billeder/nugget.webp', 236, 'billeder/drivein.webp', { oje: 1.65, mund: 1.5, y: -36 }), 'billeder/nugget.webp', 'billeder/drivein.webp'),
+  chips: S('chips', chips, 'billeder/chip0.webp', 'billeder/chipsbg.webp', SMAA),
   pommes: S('pommes', pommes, 'billeder/fritte.webp', 'billeder/ketchup.webp'),
   kylling: S('kylling', kylling, 'billeder/spand.webp', SLOTS.kylling.filer),
   kanin: S('kanin', kaninScene, SLOTS.kanin.filer),
