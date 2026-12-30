@@ -334,6 +334,88 @@ const katte = (ctx, s) => {
     figur(ctx, s, navn, l[i], s.W / 2 + x * side + h * 0.03, s.b * bund, h * k, { fase: n * 0.35, fart: 0.8 }));
 };
 
+// Hus, hvor man kigger ud ad det vindue, man er nærmest. Gardinerne går til og fra.
+const HUS = { forhold: 1.0746, ruder: [[0.1338,0.6312,0.3562,0.8586],[0.6438,0.6312,0.8662,0.8586],[0.1338,0.3338,0.3562,0.5612],[0.6438,0.3338,0.8662,0.5612]].map(([x0, y0, x1, y1]) => ({ x0, y0, x1, y1, aaben: 0, f: null })) };
+let husT = 0;
+const vinduer = (ctx, s) => {
+  const { W, H, b, t } = s, dt = klem(t - husT, 0, 0.1); husT = t;
+  baggrundMedGulv(ctx, billeder['billeder/have.webp'], s, 0.80);
+  const h = Math.min(b * 1.17, W * 0.98 / HUS.forhold), w = h * HUS.forhold, x = (W - w) / 2, y = b * 0.985 - h;
+  skygge(ctx, W / 2, y + h * 0.985, w * 0.56, h * 0.05, 0.55);
+  // Hvem står ved hvilket vindue? Lidt træghed, så man ikke hopper frem og tilbage på midten
+  const taget = new Set();
+  for (const f of [...s.f].sort((p, q) => q.u - p.u)) {
+    const m = f.minde ||= {}, p = s.paa(f.pts[168]), px = p[0] / W, py = p[1] / b, foer = m.rude;
+    const v = i => { const r = HUS.ruder[i], midtX = r.x0 < 0.5 ? 0 : 1, midtY = r.y0 < 0.45 ? 0 : 1; return Math.abs((px - 0.5) * 2 + (0.5 - midtX) * 1.0) + Math.abs((py - 0.46) * 2.4 + (0.5 - midtY) * 1.0) * 0.8 - (i === foer ? 0.16 : 0) + (taget.has(i) ? 9 : 0); };
+    m.rude = [0, 1, 2, 3].sort((i, j) => v(i) - v(j))[0]; taget.add(m.rude); HUS.ruder[m.rude].f = f;
+  }
+  HUS.ruder.forEach((r, i) => {
+    r.aaben = klem(r.aaben + (taget.has(i) ? dt * 3.2 : -dt * 3.6), 0, 1);
+    // et ansigt, der er gået til et andet vindue, følger stadig med, mens gardinet går for
+    if (r.f && !taget.has(i)) r.f = s.f.find(f => f.minde === r.f.minde) || r.f;
+    const rx = x + r.x0 * w, ry = y + r.y0 * h, rw = (r.x1 - r.x0) * w, rh = (r.y1 - r.y0) * h, o = r.aaben * r.aaben * (3 - 2 * r.aaben);
+    ctx.save(); ctx.beginPath(); ctx.rect(rx - 2, ry - 2, rw + 4, rh + 4); ctx.clip();
+    const g = ctx.createRadialGradient(rx + rw / 2, ry + rh * 0.4, 0, rx + rw / 2, ry + rh * 0.4, rw * 0.8); g.addColorStop(0, '#f3d9a8'); g.addColorStop(1, '#a9793f'); ctx.fillStyle = g; ctx.fillRect(rx - 2, ry - 2, rw + 4, rh + 4);
+    if (r.f && o > 0.01) {
+      const f = r.f, q = f.raa || f.pts, k = rh / 178 / f.u, mx = (q[10][0] + q[152][0]) / 2, my = (q[10][1] + q[152][1]) / 2, p = s.paa([mx, my]);
+      const dx = klem(p[0] / W - (r.x0 < 0.5 ? 0.33 : 0.67), -0.3, 0.3) * rw * 0.7, dy = (1 - o) * rh * 0.5; // kigger op nedefra
+      ctx.save(); ctx.translate(rx + rw / 2 + dx, ry + rh * 0.50 + dy); ctx.scale(k, k); ctx.drawImage(s.kilde, -mx, -my); ctx.restore();
+      const l = ctx.createLinearGradient(0, ry, 0, ry + rh * 0.22); l.addColorStop(0, 'rgba(30,15,5,.5)'); l.addColorStop(1, 'rgba(30,15,5,0)'); ctx.fillStyle = l; ctx.fillRect(rx, ry, rw, rh * 0.22);
+    }
+    const gb = rw * (0.52 - 0.40 * o), blaf = Math.sin(t * 1.6 + i * 2) * rw * 0.006;
+    for (const side of [-1, 1]) { ctx.save(); ctx.translate(side < 0 ? rx - 2 : rx + rw + 2, ry - 2); ctx.scale(-side, 1); ctx.drawImage(billeder['billeder/gardin.webp'], 0, 0, gb + blaf + 2, rh + 4); ctx.restore(); }
+    ctx.restore();
+  });
+  ctx.drawImage(billeder['billeder/hus3d.webp'], x, y, w, h);
+};
+
+// Tændstikæske: skuffen glider ud, når der er et ansigt, og lukker igen, når det forsvinder.
+// Billederne er 1140 x 870, og 300 pixels er én enhed. Æsken er 2,7 enheder bred.
+const AE = { b: 1140, h: 870, ud: 1.80 * 300, x: 0.6237 * 1140, y: 0.4244 * 870 };
+const aesker = []; let aeskeT = 0;
+const aeske = (ctx, s) => {
+  const { W, H, b, t } = s, dt = klem(t - aeskeT, 0, 0.1); aeskeT = t;
+  baggrund(ctx, billeder['billeder/bord.webp'], W, H);
+  // hvert barn beholder sin æske
+  const fri = new Set(s.f);
+  for (const a of aesker) { a.f = s.f.find(f => f.minde && f.minde === a.minde) || null; if (a.f) fri.delete(a.f); }
+  for (const f of fri) { let a = aesker.find(a => !a.f); if (!a) aesker.push(a = { aaben: 0, set: -9, minde: null, huske: lerred(8, 8) }); a.f = f; a.minde = f.minde; }
+  if (!aesker.length) aesker.push({ aaben: 0, set: -9, minde: null, huske: lerred(8, 8) });
+  for (const a of aesker) {
+    if (a.f) a.set = t;
+    const mod = t - a.set < 0.35 ? 1 : 0; // et enkelt blink fra ansigtsfinderen lukker ikke skuffen
+    a.aaben = klem(a.aaben + (mod ? dt * 1.9 : -dt * 2.4), 0, 1);
+  }
+  for (let i = aesker.length - 1; i > 0; i--) if (!aesker[i].f && aesker[i].aaben === 0) aesker.splice(i, 1);
+  if (aesker.length > 1 && !aesker[0].f && aesker[0].aaben === 0) aesker.shift();
+  const n = aesker.length, raekkeH = b / n;
+  aesker.forEach((a, i) => {
+    const o = a.aaben < 1 ? 1 - (1 - a.aaben) ** 3 : 1, g = Math.min(W * 0.94 / (4.5 * 300), raekkeH * 0.94 / 690), ud = AE.ud * o;
+    // lukket æske: rasler lidt en gang imellem, så man får lyst til at kigge
+    const r = a.aaben === 0 ? Math.max(0, Math.sin(t * 1.3) - 0.8) * 5 : 0;
+    ctx.save(); ctx.translate(W / 2 - ud * g / 2, raekkeH * (i + 0.5)); ctx.rotate(-0.03 + Math.sin(t * 38) * 0.018 * r); ctx.scale(g, g); ctx.translate(-AE.b / 2, -AE.h / 2);
+    const blok = (x, w, y, h) => { ctx.save(); ctx.shadowColor = 'rgba(15,5,0,.75)'; ctx.shadowBlur = 46 * g; ctx.shadowOffsetX = 26 * g; ctx.shadowOffsetY = 30 * g; ctx.fillStyle = '#2a1206'; ctx.fillRect(x, y, w, h); ctx.restore(); };
+    if (o > 0.01) {
+      blok(180 + ud, 780, 160, 540);
+      ctx.save(); ctx.beginPath(); ctx.rect(560, -200, 2000, 1400); ctx.clip(); // resten er inde i hylsteret
+      ctx.translate(ud, 0); ctx.drawImage(billeder['billeder/aeskuffe.webp'], 0, 0);
+      const h = a.huske;
+      if (a.f) { // gem det seneste ansigt, så det stadig ligger der, mens skuffen lukker
+        if (h.width !== 420) { h.width = 420; h.height = 560; }
+        const k = h.getContext('2d'); k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, 420, 560); k.translate(210, 280); k.rotate(klem(a.f.rul, -0.4, 0.4)); heltAnsigt(k, s.kilde, a.f, 150, 196, 1.5, 1.3);
+      }
+      const gab = a.f ? a.f.aaben : 0;
+      skygge(ctx, AE.x + 14, AE.y + 14, 178, 208, 0.55); ctx.drawImage(h, AE.x - 210, AE.y - 280 - 8 - gab * 14);
+      ctx.save(); ctx.translate(0, 34 + gab * 8 + Math.sin(t * 1.8) * 3); ctx.drawImage(billeder['billeder/aetaeppe.webp'], 0, 0); ctx.restore();
+      ctx.translate(-ud, 0); // skyggen fra hylsterets kant
+      const l = ctx.createLinearGradient(975, 0, 1065, 0); l.addColorStop(0, 'rgba(20,8,0,.62)'); l.addColorStop(1, 'rgba(20,8,0,0)'); ctx.fillStyle = l; ctx.fillRect(975, 158, Math.min(90, ud), 545);
+      ctx.restore();
+    }
+    blok(172, 796, 148, 560); ctx.drawImage(billeder['billeder/aehylster.webp'], 0, 0);
+    ctx.restore();
+  });
+};
+
 const S = (navn, tegn, ...f) => ({ navn, tegn, filer: f.flat() });
 export const SCENER = {
   kartoffel: S('kartoffel', ting('billeder/kartoffel.webp', 236, 'billeder/jord.webp', { oje: 1.7, mund: 1.55, y: -34, skygge: true }), 'billeder/kartoffel.webp', 'billeder/jord.webp'),
@@ -344,6 +426,8 @@ export const SCENER = {
   burger: S('burger', burger, ['burgertop', 'burgerbund', 'fritterbg'].map(n => `billeder/${n}.webp`)),
   dino: S('dino', dino, 'billeder/jungle.webp', SLOTS.dino.filer),
   katte: S('katte', katte, 'billeder/stue.webp', SLOTS.katroed.filer, SLOTS.katsmoking.filer, SLOTS.kattrefarvet.filer),
+  vinduer: S('vinduer', vinduer, ['hus3d', 'have', 'gardin'].map(n => `billeder/${n}.webp`)),
+  aeske: { ...S('aeske', aeske, ['aehylster', 'aeskuffe', 'aetaeppe', 'bord'].map(n => `billeder/${n}.webp`)), udenRing: true },
   pommes: S('pommes', pommes, 'billeder/fritte.webp', 'billeder/ketchup.webp'),
   kylling: S('kylling', kylling, 'billeder/spand.webp', SLOTS.kylling.filer),
   kanin: S('kanin', kaninScene, SLOTS.kanin.filer),

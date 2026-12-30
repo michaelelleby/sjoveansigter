@@ -127,6 +127,7 @@ function tegnAlt(t) {
   const knapper = $('masker').offsetHeight;
   if (!maske.scene || erKlar(maske.scene)) vistMaske = maske;
   $('scene').classList.toggle('billedscene', !!vistMaske.scene);
+  $('leder').hidden = !!vistMaske.scene?.udenRing;
   if (vistMaske.scene && erKlar(vistMaske.scene)) {
     const k = Math.min(devicePixelRatio || 1, 1440 / Math.max(innerWidth, innerHeight)), W = Math.round(innerWidth * k), H = Math.round(innerHeight * k);
     if (lag.width !== W || lag.height !== H) { lag.width = W; lag.height = H; }
@@ -144,7 +145,7 @@ function tegnAlt(t) {
   // den del af billedet, der ses over knapperne (billedet er beskåret, så det fylder skærmen)
   const k = Math.max(innerWidth / lag.width, innerHeight / lag.height), halv = innerWidth / k / 2;
   const udsyn = { v: lag.width / 2 - halv, h: lag.width / 2 + halv, b: lag.height / 2 + (innerHeight / 2 - knapper) / k };
-  for (const f of ansigter) f.udsyn = udsyn;
+  for (const f of ansigter) { f.udsyn = udsyn; f.kilde = optag; }
   if (vistMaske.tegn) {
     // de fjerneste ansigter først, så de nærmeste ligger øverst
     for (const f of [...ansigter].sort((a, b) => a.u - b.u)) vistMaske.tegn(ctx, f, t);

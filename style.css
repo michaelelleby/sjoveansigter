@@ -73,3 +73,5 @@ dialog { width: min(36rem, 92vw); max-height: 88vh; overflow: auto; border: 0; b
 dialog::backdrop { background: rgb(43 29 58 / .6); }
 .lille { font-size: 15px; margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .spil, #henter i { animation: none !important; } }
+
+[hidden] { display: none !important; }

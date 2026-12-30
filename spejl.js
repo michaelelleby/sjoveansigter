@@ -1,5 +1,5 @@
 // Tegner kamerabilledet med WebGL, så det kan bule ud og ind.
-const MAX = 9;
+const MAX = 12;
 const VS = `attribute vec2 a; varying vec2 v;
 void main(){ v = vec2(a.x*.5+.5, .5-a.y*.5); gl_Position = vec4(a,0.,1.); }`;
 const FS = `precision highp float;

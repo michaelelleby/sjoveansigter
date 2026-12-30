@@ -329,6 +329,90 @@ const monster = (ctx, f, t) => {
   beggeSider(ctx, f, 13, [15, 0, 4], c => form(c, 'M-6 -1H6L1 15Q0 17 -1 15Z', '#fff'));
 };
 
+const hentet = src => Object.assign(new Image(), { src });
+
+// ---------- Er der nogen, der sutter? ----------
+
+// Hvor store kindernes og kæbens bevægelser skal være (ansigtet er 100 bredt). Mindre tal = mere følsom
+const KINDER = { bredde: 1.1, skygge: 1.5, kaebe: 1.4 };
+
+/** Er munden spidset? Måles mod barnets egen mund, så det passer til både små og store munde. */
+function spidserMund(f, m, t) {
+  const p = f.pts, d = (a, b) => len(sub(p[a], p[b])) / f.u;
+  const bred = d(61, 291), rundhed = (d(0, 13) + d(14, 17)) / bred, v = m.mund ||= { b: [], r: [], t: 0 };
+  if (!v.spids && f.gab < 0.18 && t - v.t > 0.1) { v.t = t; v.b.push(bred); v.r.push(rundhed); if (v.b.length > 80) { v.b.shift(); v.r.shift(); } }
+  const midte = (l, normal) => l.length < 8 ? normal : [...l].sort((a, b) => a - b)[l.length * 0.4 | 0];
+  const b = Math.max(32, Math.min(43, midte(v.b, 38))), r = Math.max(0.2, Math.min(0.42, midte(v.r, 0.3))), slip = v.spids ? 1.1 : 1; // lidt træghed
+  return v.spids = f.gab < 0.45 && bred < b * 0.80 * slip && rundhed > r * 1.25 / slip;
+}
+
+const kindPapir = Object.assign(document.createElement('canvas'), { width: 32, height: 16 }), kindCtx = kindPapir.getContext('2d', { willReadFrequently: true });
+/** Hvor mørk er midten af kinderne i forhold til kanten? Kinder, der suges ind, får en skygge i midten. */
+function kindskygge(f) {
+  const q = f.raa || f.pts, k = kindCtx, s = 16 / 26 / f.u, rul = Math.atan2(f.R[1], f.R[0]), co = Math.cos(-rul) * s, si = Math.sin(-rul) * s;
+  [207, 427].forEach((i, n) => {
+    k.save(); k.setTransform(1, 0, 0, 1, 0, 0); k.beginPath(); k.rect(n * 16, 0, 16, 16); k.clip();
+    k.setTransform(co, si, -si, co, n * 16 + 8 - (co * q[i][0] - si * q[i][1]), 8 - (si * q[i][0] + co * q[i][1])); k.drawImage(f.kilde, 0, 0); k.restore();
+  });
+  const d = kindCtx.getImageData(0, 0, 32, 16).data; let inde = 0, ude = 0, a = 0, b = 0;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) {
+    const j = (y * 32 + x) * 4, l = d[j] + d[j + 1] + d[j + 2], r = Math.hypot(x % 16 - 7.5, y - 7.5);
+    if (r < 4) { inde += l; a++; } else if (r > 5.5 && r < 8) { ude += l; b++; }
+  }
+  return (inde / a) / (ude / b + 1) * 100;
+}
+/** Følger en måling og husker, hvornår den vender. Mange vendinger i træk er en rytme. */
+function vendinger(v, maaling, udslag, t) {
+  // uroligt lys eller et kornet billede giver støj. Så skal udslaget være større, før det tæller
+  const hop = Math.abs(maaling - (v.raa ?? maaling)); v.raa = maaling; v.stoej ??= 0; v.stoej += (hop - v.stoej) * (hop < v.stoej ? 0.1 : 0.015);
+  udslag = Math.min(udslag * 2.5, Math.max(udslag, v.stoej * 3));
+  v.x = v.x === undefined ? maaling : v.x + (maaling - v.x) * 0.6;
+  v.lav = Math.min(v.lav ?? v.x, v.x); v.hoej = Math.max(v.hoej ?? v.x, v.x); v.tider ||= [];
+  const ny = v.op !== false && v.hoej - v.x > udslag ? false : v.op !== true && v.x - v.lav > udslag ? true : null;
+  if (ny !== null) { v.op = ny; v.lav = v.hoej = v.x; v.tider.push(t); }
+  v.tider = v.tider.filter(x => t - x < 2.6);
+  return ny !== null;
+}
+/** Sutter barnet? Enten spidses munden, eller også bevæger kinder eller kæbe sig i en fast rytme. */
+function sutter(f, t) {
+  const m = f.minde ||= {}, p = f.pts, d = (a, b) => len(sub(p[a], p[b])) / f.u, k = m.kind ||= { bred: {}, skygge: {}, kaebe: {} };
+  const dt = Math.min(0.2, Math.max(0, t - (m.st ?? t))); m.st = t;
+  const spids = spidserMund(f, m, t);
+  // Når hele hovedet flytter sig, eller munden åbnes for at snakke, tæller bevægelserne ikke
+  const flyt = k.n ? Math.hypot(p[168][0] - k.n[0], p[168][1] - k.n[1]) / f.u + (Math.abs(f.N[0] - k.n[2]) + Math.abs(f.N[1] - k.n[3])) * 60 : 0;
+  k.n = [p[168][0], p[168][1], f.N[0], f.N[1]];
+  if (flyt > 2.5 || f.gab > 0.22) { k.ro = t + (f.gab > 0.22 ? 1.2 : 0.4); k.bred = {}; k.skygge = {}; k.kaebe = {}; }
+  let stoed = false;
+  if (t > (k.ro || 0)) {
+    stoed = [vendinger(k.bred, d(205, 425), KINDER.bredde, t), !!f.kilde && vendinger(k.skygge, kindskygge(f), KINDER.skygge, t), vendinger(k.kaebe, d(4, 152), KINDER.kaebe, t)].some(Boolean);
+    if ([k.bred, k.skygge, k.kaebe].some(v => v.tider?.length >= 3)) k.til = t + 0.9;
+  }
+  m.spids = spids;
+  m.sutter = spids || t < (k.til || 0);
+  m.stoed = stoed && m.sutter ? 1 : (m.stoed || 0) * Math.exp(-dt * 6);
+  m.sut = Math.max(0, Math.min(1, (m.sut || 0) + (m.sutter ? dt * 5 : -dt * 3)));
+  return m;
+}
+
+const SUT = hentet('billeder/sut.webp');
+const sut = (ctx, f, t) => {
+  const m = sutter(f, t), i = m.sut * m.sut * (3 - 2 * m.sut), puls = m.spids ? Math.max(m.stoed, 0.5 + 0.5 * Math.sin(t * 9)) : m.stoed;
+  // I munden vipper den ind og ud. Ellers hænger den og dingler ved hagen
+  const mund = midt(f.pts[13], f.pts[14]), ned = Math.min(47, ((f.udsyn?.b ?? Infinity) - mund[1]) / f.u - 24); // ikke bag knapperne
+  paa(ctx, f, mund, [0, (1 - i) * ned - Math.sin(i * Math.PI) * 10, 6 + puls * i * 4], c => {
+    const w = 62 * (0.74 + 0.26 * i) * (1 - 0.075 * puls * i), h = w / 1.5686;
+    c.rotate(Math.sin(t * 2.3) * 0.16 * (1 - i) + Math.sin(t * 9) * 0.02 * i);
+    c.globalAlpha = 0.22; c.fillStyle = '#000'; c.beginPath(); c.ellipse(1.5, h * 0.03 + 3, w * 0.49, h * 0.36, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+    if (SUT.complete && SUT.naturalWidth) c.drawImage(SUT, -w * 0.5, -h * 0.3704, w, h);
+  });
+  if (i > 0.5) paa(ctx, f, 10, [0, -14, 0], c => { // glade hjerter, så barnet kan se, at det virker
+    for (let k = 0; k < 4; k++) {
+      const s = (t * 0.45 + k / 4) % 1, x = (k - 1.5) * 26 + Math.sin(t * 2 + k * 2) * 6, r = (6 + k % 2 * 3) * Math.min(1, s * 5);
+      c.save(); c.globalAlpha = (1 - s) * i; c.translate(x, -s * 46); c.scale(r / 10, r / 10); form(c, 'M0 9C-16 -2 -9 -12 0 -5C9 -12 16 -2 0 9Z', '#ff5d8a', false); c.restore();
+    }
+  });
+};
+
 // ---------- Bægeret ----------
 
 const DRIKKETID = 9; // sekunder fra fyldt til tomt
@@ -340,15 +424,13 @@ function drik(f, t) {
   const dt = Math.min(0.15, Math.max(0, t - (m.t ?? t)));
   m.t = t;
   // Man drikker, når munden er åben, eller når den spidses om sugerøret
-  const bredde = len(sub(f.pts[291], f.pts[61])) / f.u;
-  m.drikker = !m.fylder && (f.gab > 0.2 || bredde < 26);
+  m.drikker = !m.fylder && (spidserMund(f, m, t) || f.gab > 0.2);
   if (m.drikker) m.niveau = Math.max(0, m.niveau - dt / DRIKKETID);
   if (m.niveau === 0 && !m.fylder) { m.tom = (m.tom || 0) + dt; if (m.tom > 2.5) { m.fylder = true; m.tom = 0; } }
   if (m.fylder) { m.niveau = Math.min(1, m.niveau + dt / 1.5); if (m.niveau === 1) m.fylder = false; }
   return m;
 }
 
-const hentet = src => Object.assign(new Image(), { src });
 const IS = hentet('billeder/slushis.webp'), SLUSHGLAS = hentet('billeder/slushglas.webp');
 
 const lavDrik = slush => (ctx, f, t) => {
@@ -448,6 +530,10 @@ export const MASKER = [
   { id: 'burger', navn: 'Burger', scene: SCENER.burger },
   { id: 'dino', navn: 'Dinosaur', scene: SCENER.dino },
   { id: 'katte', navn: 'Plyskatte', scene: SCENER.katte },
+  { id: 'sut', navn: 'Sut', ikon: true, tegn: sut, // øjnene bliver store, og kinderne pustes og suges
+    bul: f => { const i = f.minde?.sut || 0, s = f.minde?.stoed || 0; return i ? [...[-1, 1].map(q => ({ p: oje(f, q), rx: 25, ry: 25, k: 0.38 * i })), ...[205, 425].map(q => ({ p: f.pts[q], rx: 20, ry: 24, k: 0.22 * i * (1 - 2 * s) }))] : []; } },
+  { id: 'vinduer', navn: 'Hus med vinduer', scene: SCENER.vinduer },
+  { id: 'aeske', navn: 'Tændstikæske', scene: SCENER.aeske },
   { id: 'pommes', navn: 'Pomfrit i ketchup', scene: SCENER.pommes },
   { id: 'regnbue', navn: 'Regnbue ud af munden', farve: '#dfe9ff', snyd: { oje: 1.6 }, tegn: storRegnbue,
     bul: f => [...[-1, 1].map(s => ({ p: oje(f, s), rx: 27, ry: 27, k: 0.52 })), { p: midt(f.pts[13], f.pts[14]), rx: 52, ry: 46, k: 0.30 }] },
@@ -482,7 +568,7 @@ export function tegnetAnsigt(cx, cy, u, { drej = 0, aaben = 0 } = {}) {
   const g = 3 + aaben * 20;
   const p = {
     10: [0, -46], 152: [0, 92], 234: [-50, 10], 454: [50, 10], 168: [0, 0], 4: [0, 33], 164: [0, 48],
-    33: [-32, 2], 133: [-14, 2], 362: [14, 2], 263: [32, 2], 13: [0, 62 - g / 2], 14: [0, 62 + g / 2], 61: [-19, 60], 291: [19, 60],
+    33: [-32, 2], 133: [-14, 2], 362: [14, 2], 263: [32, 2], 13: [0, 62 - g / 2], 14: [0, 62 + g / 2], 61: [-19, 60], 291: [19, 60], 205: [-31, 40], 425: [31, 40], 207: [-34, 50], 427: [34, 50],
   };
   const ring = (liste, x, y, rx, ry, start, retning) => liste.forEach((i, j) => { const v = start + retning * j * 2 * Math.PI / liste.length; p[i] ??= [x + Math.cos(v) * rx, y + Math.sin(v) * ry]; });
   ring(PUNKTER.V_OJE, -23, 2, 8.5, 10, Math.PI, -1); ring(PUNKTER.H_OJE, 23, 2, 8.5, 10, 0, 1); ring(PUNKTER.LAEBER, 0, 64 + aaben * 6, 21, 7 + aaben * 13, Math.PI, -1); ring(PUNKTER.OVAL, 0, 23, 50, 69, -Math.PI / 2, 1);
