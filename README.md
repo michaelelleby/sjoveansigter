@@ -10,6 +10,7 @@ Live masker til kameraet på iPad, lavet til børn omkring 4 år. Gratis, open s
 - Burger der gaber, dinosaur i junglen, tre plyskatte i et legeværelse og en slush ice, der drikkes med sugerør
 - En sut, der hopper i munden, når man sutter (spidset mund eller kinder i rytme), og et hus, hvor man kigger ud ad vinduerne. Suttens følsomhed står i `KINDER` i `masks.js`
 - En tændstikæske, der åbner, når der er et ansigt, og lukker, når det forsvinder
+- Vores egen klodsfigur: et klodshoved med barnets øjne og mund, og en hel figur, der danser efter kroppen på kameraet
 - 14 tegnede: bæger med sugerør, kat, enhjørning, drage, hund, løve, klovn, monster, pirat, kaninører og fire tryllespejle (kæmpe øjne, kæmpe mund, ballonhoved, bittelille ansigt)
 - Åbn munden, og der kommer regnbue, ild eller tunge ud
 - Bægeret tømmes langsomt, mens man drikker (åben eller spidset mund), og fyldes selv igen. Farten står i `DRIKKETID` i `masks.js`
@@ -71,8 +72,11 @@ Tilføj `{ id: 'naese', navn: 'Rød næse', farve: '#fff', tegn: naese }` til `M
 | `billeder/` | Billeder til scenerne, se `billeder/KILDER.md` |
 | `spejl.js` | Tegner billedet og trækker det skævt |
 | `sw.js` | Gør appen klar til offline brug |
+| `klodser.js` | Den dansende klodsfigur |
+| `krop.html`, `krop.js` | Finder arme og ben. Starter først, når figuren vælges |
+| `vendor/pose/` | MediaPipe Pose 0.5.1675469404 (lite), uændret |
 | `vendor/face_mesh/` | MediaPipe Face Mesh, uændret |
 
 ## Licens
 
-Koden er MIT, se `LICENSE`. Billedernes licenser står i `billeder/KILDER.md`. MediaPipe Face Mesh er Apache 2.0, se `vendor/face_mesh/LICENSE`.
+Koden er MIT, se `LICENSE`. Billedernes licenser står i `billeder/KILDER.md`. MediaPipe Face Mesh og MediaPipe Pose er Apache 2.0, se `LICENSE` i deres mapper.

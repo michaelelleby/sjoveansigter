@@ -534,6 +534,8 @@ export const MASKER = [
     bul: f => { const i = f.minde?.sut || 0, s = f.minde?.stoed || 0; return i ? [...[-1, 1].map(q => ({ p: oje(f, q), rx: 25, ry: 25, k: 0.38 * i })), ...[205, 425].map(q => ({ p: f.pts[q], rx: 20, ry: 24, k: 0.22 * i * (1 - 2 * s) }))] : []; } },
   { id: 'vinduer', navn: 'Hus med vinduer', scene: SCENER.vinduer },
   { id: 'aeske', navn: 'Tændstikæske', scene: SCENER.aeske },
+  { id: 'klodshoved', navn: 'Klodshoved', scene: SCENER.klodshoved },
+  { id: 'klodsdans', navn: 'Dansende klodsfigur', scene: SCENER.klodsdans },
   { id: 'pommes', navn: 'Pomfrit i ketchup', scene: SCENER.pommes },
   { id: 'regnbue', navn: 'Regnbue ud af munden', farve: '#dfe9ff', snyd: { oje: 1.6 }, tegn: storRegnbue,
     bul: f => [...[-1, 1].map(s => ({ p: oje(f, s), rx: 27, ry: 27, k: 0.52 })), { p: midt(f.pts[13], f.pts[14]), rx: 52, ry: 46, k: 0.30 }] },

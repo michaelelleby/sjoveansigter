@@ -1,6 +1,8 @@
 // Fotorealistiske scener: et baggrundsbillede, en figur og barnets egne øjne, mund eller ansigt.
 // Billederne ligger i billeder/. Hvor de kommer fra, står i billeder/KILDER.md.
 
+import { KLODS_FILER, nyDanser, dans, tegnFigur, seKrop, kropNu } from './klodser.js';
+
 const V_OJE = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
 const H_OJE = [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466];
 const LAEBER = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
@@ -416,6 +418,45 @@ const aeske = (ctx, s) => {
   });
 };
 
+// Klodsfigur: barnets øjne og mund på et klodshoved. Uden ansigt smiler hovedet selv
+function klodsansigt(ctx, s, f) {
+  if (f) {
+    const gab = f.aaben * 0.05;
+    enDel(ctx, s.kilde, f, V_OJE, -0.35, -0.90 - gab, 0.0150, 19, 15, 0.9, 1.1); enDel(ctx, s.kilde, f, H_OJE, 0.35, -0.90 - gab, 0.0150, 19, 15, 0.9, 1.1);
+    enDel(ctx, s.kilde, f, LAEBER, 0, -0.42, 0.0128, 38, 34, -0.35, 1.0); return;
+  }
+  for (const q of [-1, 1]) for (const [r, c, dx, dy] of [[0.15, '#fff', 0, 0], [0.095, '#2b1d3a', 0, 0.01], [0.035, '#fff', -0.035, -0.035]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(q * 0.33 + dx, -0.88 + dy, r, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = '#2b1d3a'; ctx.lineWidth = 0.06; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, -0.60, 0.26, 0.5, Math.PI - 0.5); ctx.stroke();
+}
+const klodshoved = (ctx, s) => {
+  baggrund(ctx, billeder['billeder/klodsbunke.webp'], s.W, s.H);
+  const b = billeder['billeder/kl_hoved.webp'], liste = s.f.length ? [...s.f].sort((p, q) => p.u - q.u) : [null], n = Math.sqrt(liste.length);
+  for (const f of liste) { // hovedet er 1,56 enheder bredt og 2,1 højt med hatten på
+    const g = f ? klem(f.u * s.k * 100 * 1.25, s.b * 0.26, Math.min(s.b * 0.44, s.W * 0.46) / n) : Math.min(s.b * 0.38, s.W * 0.4), m = f ? s.paa(f.pts[168]) : [s.W / 2, s.b * 0.55];
+    const x = klem(m[0], g * 0.9, s.W - g * 0.9), y = klem(m[1] + g * 0.85, g * 2.1, Math.max(g * 2.1, s.b - g * 0.02)), hop = f ? 0 : Math.sin(s.t * 3) * 0.03;
+    skygge(ctx, x + g * 0.08, y - g * 0.62, g * 1.35, g * 1.2, 0.7);
+    ctx.save(); ctx.translate(x, y - g * 0.7); ctx.rotate(f ? f.rul : Math.sin(s.t * 1.7) * 0.06); ctx.translate(0, g * (0.7 + hop)); ctx.scale(g, g);
+    ctx.drawImage(b, -330 / 300, -628.4 / 300, b.width / 300, b.height / 300); klodsansigt(ctx, s, f); ctx.restore();
+  }
+};
+// Hele figuren danser. Kroppen fra kameraet hører til det ansigt, den passer på. De andre danser efter hovedet
+const alene = nyDanser(); let dansT = 0;
+const klodsdans = (ctx, s) => {
+  const dt = klem(s.t - dansT, 0, 0.1); dansT = s.t;
+  seKrop(s.kilde, s.t); const krop = kropNu(s.t);
+  baggrundMedGulv(ctx, billeder['billeder/stue.webp'], s, 0.76);
+  let l = [...s.f].sort((a, b) => a.pts[168][0] - b.pts[168][0]), ejer = null;
+  if (krop) { let bedst = Infinity; for (const f of l) { const d = Math.hypot(krop[0][0] - f.pts[4][0], krop[0][1] - f.pts[4][1]) / f.u; if (d < 60 && d < bedst) { bedst = d; ejer = f; } } }
+  if (!l.length || (krop && !ejer && krop[11][2] > 0.6 && krop[12][2] > 0.6)) l = [...l, null]; // en krop uden ansigt, fx når man danser med ryggen til
+  const n = l.length, g = Math.min(s.b * 0.93 / 5.35, s.W / n / 3.4);
+  l.forEach((f, i) => {
+    const d = f ? ((f.minde ||= {}).dans ||= nyDanser()) : alene, k = f === ejer ? krop : null, fri = s.W / n;
+    if (!f && !k) { const q = s.t * 3; dans(d, null, { pts: { 168: [Math.sin(q) * 9, Math.abs(Math.sin(q)) * 12, 0] }, u: 1, rul: Math.sin(q) * 0.1 }, s.t, dt); } else dans(d, k, f, s.t, dt);
+    const p = f ? f.pts[168] : k ? k[0] : null, vx = p ? klem((s.paa(p)[0] - s.W / 2) / s.W, -0.5, 0.5) : 0;
+    tegnFigur(ctx, billeder, d, fri * (i + 0.5) + vx * Math.max(0, fri - g * 3) * (n > 1 ? 0.3 : 0.9), s.b * 0.975, g, c => klodsansigt(c, s, f));
+  });
+};
+
 const S = (navn, tegn, ...f) => ({ navn, tegn, filer: f.flat() });
 export const SCENER = {
   kartoffel: S('kartoffel', ting('billeder/kartoffel.webp', 236, 'billeder/jord.webp', { oje: 1.7, mund: 1.55, y: -34, skygge: true }), 'billeder/kartoffel.webp', 'billeder/jord.webp'),
@@ -428,6 +469,8 @@ export const SCENER = {
   katte: S('katte', katte, 'billeder/stue.webp', SLOTS.katroed.filer, SLOTS.katsmoking.filer, SLOTS.kattrefarvet.filer),
   vinduer: S('vinduer', vinduer, ['hus3d', 'have', 'gardin'].map(n => `billeder/${n}.webp`)),
   aeske: { ...S('aeske', aeske, ['aehylster', 'aeskuffe', 'aetaeppe', 'bord'].map(n => `billeder/${n}.webp`)), udenRing: true },
+  klodshoved: { ...S('klodshoved', klodshoved, 'billeder/klodsbunke.webp', 'billeder/kl_hoved.webp'), udenRing: true },
+  klodsdans: { ...S('klodsdans', klodsdans, KLODS_FILER), udenRing: true },
   pommes: S('pommes', pommes, 'billeder/fritte.webp', 'billeder/ketchup.webp'),
   kylling: S('kylling', kylling, 'billeder/spand.webp', SLOTS.kylling.filer),
   kanin: S('kanin', kaninScene, SLOTS.kanin.filer),

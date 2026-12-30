@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Sjove ansigter</title>
 <!-- Browseren må kun tale med appens egne filer. Intet kan sendes ud. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; frame-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -57,8 +57,8 @@
   <h2>Hold barnet i appen</h2>
   <p>Slå Guidet adgang (Guided Access) til under Indstillinger, Tilgængelighed. Tryk så tre gange på top- eller hjemmeknappen, mens appen er åben.</p>
   <h2>Sådan leger man</h2>
-  <p>Tryk på en figur eller midt på skærmen for at skifte. Åbn munden med enhjørning, drage og hund. Med bægeret drikker man ved at åbne eller spidse munden, og det fyldes selv igen.</p>
-  <p class="lille">Gratis og open source (MIT). Ansigtsgenkendelse: MediaPipe Face Mesh (Apache 2.0).</p>
+  <p>Tryk på en figur eller midt på skærmen for at skifte. Med den dansende klodsfigur skal I et par skridt tilbage, så hele kroppen er med. Åbn munden med enhjørning, drage og hund. Med bægeret drikker man ved at åbne eller spidse munden, og det fyldes selv igen.</p>
+  <p class="lille">Gratis og open source (MIT). Ansigter og kroppe findes med MediaPipe Face Mesh og Pose (Apache 2.0).</p>
   <button id="luk" class="knap">Luk</button>
 </dialog>
 
